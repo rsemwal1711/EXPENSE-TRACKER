@@ -2,6 +2,7 @@ import dotenv from 'dotenv';
 dotenv.config(); // ← FIRST, before everything
 
 import express from "express";
+import { createServer } from "http";
 import cors from "cors";
 import path from "path";
 import { fileURLToPath } from "url";
@@ -9,18 +10,24 @@ import mongoose from "mongoose";
 import session from "express-session";
 import cookieParser from "cookie-parser";
 import receiptRoutes from './routes/receiptRoutes.js';
+import recurringTransactionRoutes from './routes/recurringTransactionRoutes.js';
 import authRoutes from "./routes/authRoutes.js";
 import expenseRoutes from "./routes/expenseRoutes.js";
+import goalRoutes from "./routes/goalRoutes.js";
+import { createRealtimeServer } from "./socketServer.js";
+import Expense from './models/Expense.js';
+import { startRecurringTransactionScheduler } from './services/recurringTransactionService.js';
 
 const app = express();
+const allowedOrigins = [
+  'http://localhost:5173',
+  'http://localhost:3000',
+  'https://expense-tracker-frontend-8171.onrender.com'
+];
 
 // CORS — must be before routes
 app.use(cors({
-  origin: [
-    'http://localhost:5173',
-    'http://localhost:3000',
-    'https://expense-tracker-frontend-8171.onrender.com'
-  ],
+  origin: allowedOrigins,
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization']
@@ -64,6 +71,8 @@ app.use(express.urlencoded({ extended: true }));
 // ✅ API routes FIRST
 app.use('/users', authRoutes);
 app.use(expenseRoutes);
+app.use('/goals', goalRoutes);
+app.use('/recurring-transactions', recurringTransactionRoutes);
 app.use(receiptRoutes);
 
 // ── TEMPORARY MIGRATION ROUTE — DELETE AFTER USE ──
@@ -144,9 +153,16 @@ const startServer = async () => {
       socketTimeoutMS: 45000
     });
     console.log('✅ MongoDB connected successfully');
-    app.listen(PORT, () => {
+    await Expense.createIndexes();
+    startRecurringTransactionScheduler();
+
+    const httpServer = createServer(app);
+    const io = createRealtimeServer(httpServer, allowedOrigins);
+    app.set('io', io);
+    httpServer.listen(PORT, () => {
       console.log(`🚀 Server running on port: ${PORT}`);
     });
+    return { httpServer, io };
   } catch (err) {
     console.error('❌ MongoDB connection failed:', err.message);
     process.exit(1);

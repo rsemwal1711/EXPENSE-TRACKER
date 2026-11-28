@@ -12,10 +12,27 @@ describe('Backend app', () => {
     expect(response.status).toBe(200)
     expect(response.body).toEqual({ status: 'ok' })
   })
-
   it('returns 404 for unknown routes', async () => {
     const response = await request(app).get('/unknown-route')
     expect(response.status).toBe(404)
+  })
+
+  it('requires authentication for goal routes', async () => {
+    const response = await request(app).get('/goals')
+    expect(response.status).toBe(401)
+    expect(response.body).toEqual({ message: 'Access token required' })
+  })
+
+  it('requires authentication for recurring transaction routes', async () => {
+    const response = await request(app).get('/recurring-transactions')
+    expect(response.status).toBe(401)
+    expect(response.body).toEqual({ message: 'Access token required' })
+  })
+
+  it('requires authentication for profile picture routes', async () => {
+    const response = await request(app).get('/users/profile-picture')
+    expect(response.status).toBe(401)
+    expect(response.body).toEqual({ message: 'Access token required' })
   })
 })
 
@@ -30,11 +47,32 @@ const mockExpense = vi.hoisted(() => ({
   findOneAndUpdate: vi.fn(),
   findOneAndDelete: vi.fn(),
   create: vi.fn(),
-  countDocuments: vi.fn(),
 }))
 
-const mockUser = vi.hoisted(() => ({
-  findByIdAndUpdate: vi.fn(),
+const mockGoal = vi.hoisted(() => ({
+  find: vi.fn(),
+  create: vi.fn(),
+  findOne: vi.fn(),
+  findOneAndUpdate: vi.fn(),
+  findOneAndDelete: vi.fn(),
+}))
+
+const mockRecurringTransaction = vi.hoisted(() => ({
+  find: vi.fn(),
+  create: vi.fn(),
+  findOne: vi.fn(),
+  findOneAndUpdate: vi.fn(),
+  findOneAndDelete: vi.fn(),
+  updateOne: vi.fn(),
+}))
+
+const mockRecurringService = vi.hoisted(() => ({
+  getFirstScheduledDateOnOrAfter: vi.fn(),
+  getLocalDate: vi.fn(),
+  isValidDateOnly: vi.fn(),
+  processDueRecurringTransactions: vi.fn().mockResolvedValue(undefined),
+  processAllDueRecurringTransactions: vi.fn().mockResolvedValue(undefined),
+  startRecurringTransactionScheduler: vi.fn(),
 }))
 
 vi.mock('../models/Expense.js', () => ({
@@ -42,8 +80,18 @@ vi.mock('../models/Expense.js', () => ({
 }))
 
 vi.mock('../models/User.js', () => ({
-  default: mockUser,
+  default: {},
 }))
+
+vi.mock('../models/Goal.js', () => ({
+  default: mockGoal,
+}))
+
+vi.mock('../models/RecurringTransaction.js', () => ({
+  default: mockRecurringTransaction,
+}))
+
+vi.mock('../services/recurringTransactionService.js', () => mockRecurringService)
 
 vi.mock('mongoose', () => ({
   default: { models: {}, model: vi.fn() },
@@ -103,6 +151,7 @@ describe('getExpenses', () => {
     await getExpenses(req, res)
 
     expect(mockExpense.find).toHaveBeenCalledWith({ userId: 'user123' })
+    expect(mockRecurringService.processDueRecurringTransactions).toHaveBeenCalledWith('user123')
     expect(res.json).toHaveBeenCalledWith(fakeExpenses)
   })
 
@@ -165,12 +214,9 @@ describe('getExpenseById', () => {
 // ─────────────────────────────────────────────────────────────
 
 describe('addExpense', () => {
-  const makeUserResult = (xp) => ({ _id: 'user123', xp })
-
-  test('creates expense and awards base XP (15)', async () => {
-    mockExpense.create.mockResolvedValue({ _id: 'newExp' })
-    mockExpense.countDocuments.mockResolvedValue(3)
-    mockUser.findByIdAndUpdate.mockResolvedValue(makeUserResult(15))
+  test('creates an expense without awarding XP', async () => {
+    const expense = { _id: 'newExp' }
+    mockExpense.create.mockResolvedValue(expense)
 
     const req = mockReq({ body: { amount: 200, type: 'expense' } })
     const res = mockRes()
@@ -178,52 +224,7 @@ describe('addExpense', () => {
     await addExpense(req, res)
 
     expect(res.status).toHaveBeenCalledWith(201)
-    expect(res.json).toHaveBeenCalled()
-  })
-
-  test('milestone 10 gives 100 XP bonus', async () => {
-    mockExpense.create.mockResolvedValue({ _id: 'exp10' })
-    mockExpense.countDocuments.mockResolvedValue(10)
-    mockUser.findByIdAndUpdate.mockResolvedValue(makeUserResult(115))
-
-    const res = mockRes()
-    await addExpense(mockReq({ body: { amount: 50 } }), res)
-
-    expect(res.json).toHaveBeenCalledWith(
-      expect.objectContaining({
-        milestoneBonus: 100,
-      })
-    )
-  })
-
-  test('milestone 25 gives 150 XP bonus', async () => {
-    mockExpense.create.mockResolvedValue({ _id: 'exp25' })
-    mockExpense.countDocuments.mockResolvedValue(25)
-    mockUser.findByIdAndUpdate.mockResolvedValue(makeUserResult(165))
-
-    const res = mockRes()
-    await addExpense(mockReq({ body: {} }), res)
-
-    expect(res.json).toHaveBeenCalledWith(
-      expect.objectContaining({
-        milestoneBonus: 150,
-      })
-    )
-  })
-
-  test('milestone 50 gives 250 XP bonus', async () => {
-    mockExpense.create.mockResolvedValue({ _id: 'exp50' })
-    mockExpense.countDocuments.mockResolvedValue(50)
-    mockUser.findByIdAndUpdate.mockResolvedValue(makeUserResult(265))
-
-    const res = mockRes()
-    await addExpense(mockReq({ body: {} }), res)
-
-    expect(res.json).toHaveBeenCalledWith(
-      expect.objectContaining({
-        milestoneBonus: 250,
-      })
-    )
+    expect(res.json).toHaveBeenCalledWith({ expense })
   })
 })
 
@@ -233,22 +234,17 @@ describe('addExpense', () => {
 // ─────────────────────────────────────────────────────────────
 
 describe('updateExpense', () => {
-  test('updates expense and awards 5 XP', async () => {
+  test('updates an expense without awarding XP', async () => {
     const updatedExpense = { _id: 'exp1' }
 
     mockExpense.findOneAndUpdate.mockResolvedValue(updatedExpense)
-    mockUser.findByIdAndUpdate.mockResolvedValue({ xp: 20 })
 
     const req = mockReq({ params: { id: 'exp1' }, body: { amount: 300 } })
     const res = mockRes()
 
     await updateExpense(req, res)
 
-    expect(res.json).toHaveBeenCalledWith(
-      expect.objectContaining({
-        xpEarned: 5,
-      })
-    )
+    expect(res.json).toHaveBeenCalledWith({ expense: updatedExpense })
   })
 
   test('returns 404 if not found', async () => {
@@ -296,31 +292,32 @@ describe('getExpenseSummary', () => {
       byCategory: [],
     })
   })
-})
 
-
-// ─────────────────────────────────────────────────────────────
-// Milestone logic
-// ─────────────────────────────────────────────────────────────
-
-describe('milestone logic', () => {
-  const runAdd = async (count) => {
-    mockExpense.create.mockResolvedValue({ _id: 'e' })
-    mockExpense.countDocuments.mockResolvedValue(count)
-    mockUser.findByIdAndUpdate.mockResolvedValue({ xp: 999 })
-
+  test('includes generated recurring entries in monthly and category reports', async () => {
+    mockExpense.find.mockResolvedValue([
+      {
+        date: '2026-11-01',
+        amount: 40000,
+        type: 'income',
+        expenseType: 'salary',
+        recurringOccurrenceId: 'rule-id:2026-11-01',
+      },
+      {
+        date: '2026-11-01',
+        amount: 5000,
+        type: 'expense',
+        expenseType: 'rent',
+        recurringOccurrenceId: 'rent-rule:2026-11-01',
+      },
+    ])
     const res = mockRes()
-    await addExpense(mockReq({ body: {} }), res)
 
-    return res.json.mock.calls[0][0]
-  }
+    await getExpenseSummary(mockReq(), res)
 
-  test.each([
-    [10, 100],
-    [25, 150],
-    [50, 250],
-  ])('count=%i bonus=%i', async (count, bonus) => {
-    const result = await runAdd(count)
-    expect(result.milestoneBonus).toBe(bonus)
+    expect(res.json).toHaveBeenCalledWith({
+      monthly: [{ month: '2026-11', income: 40000, expense: 5000 }],
+      byCategory: [{ name: 'rent', value: 5000 }],
+    })
   })
 })
+

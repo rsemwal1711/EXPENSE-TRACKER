@@ -64,14 +64,14 @@ app.use(express.urlencoded({ extended: true }));
 // ✅ API routes FIRST
 app.use('/users', authRoutes);
 app.use(expenseRoutes);
-app.use(receiptRoutes); 
+app.use(receiptRoutes);
 
 // ── TEMPORARY MIGRATION ROUTE — DELETE AFTER USE ──
 app.get('/migrate-expenses', async (req, res) => {
   try {
     const User = mongoose.models.User;
     const Expense = mongoose.models.Expense;
-    
+
     const users = await User.find({ expenses: { $exists: true, $ne: [] } });
     let total = 0;
 
@@ -94,7 +94,13 @@ app.get('/migrate-expenses', async (req, res) => {
     res.status(500).json({ error: err.message });
   }
 });
+
+
 // ── END MIGRATION ROUTE ──
+
+app.get('/health', (req, res) => {
+  res.json({ status: 'ok' });
+});
 
 // ✅ Error handler
 app.use((err, req, res, next) => {
@@ -147,4 +153,8 @@ const startServer = async () => {
   }
 };
 
-startServer();
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  startServer();
+}
+
+export { app, startServer };

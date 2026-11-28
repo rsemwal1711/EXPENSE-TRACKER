@@ -127,9 +127,9 @@ useEffect(() => {
           <span className="lp-headline-line lp-headline-accent lp-delay-3">finally clear.</span>
         </h1>
 
-      <div className={`lp-signature ${showSig ? "animate" : ""}`}>
+      {/* <div className={`lp-signature ${showSig ? "animate" : ""}`}>
         <span>Made by Rajat Semwal</span>
-      </div>
+      </div> */}
       <div className={`lp-sig-line ${sigLine}`} />
 
 

@@ -48,7 +48,8 @@
         });
         if (!response.ok) throw new Error('Failed to fetch');
         const data = await response.json();
-        setExpenses(data);
+        // setExpenses(data);
+        setExpenses(Array.isArray(data) ? data : []);
       } catch (err) {
         console.error('Fetch error:', err);
       }

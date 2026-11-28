@@ -33,7 +33,6 @@ export default function Signup() {
   const [showPw,     setShowPw]     = useState(false);
   const [showCf,     setShowCf]     = useState(false);
   const [loading,    setLoading]    = useState(false);
-  const [xp,         setXp]         = useState(null);
 
   const strength    = getStrength(password);
   const pwMatch     = confirm.length > 0 && password === confirm;
@@ -59,13 +58,7 @@ export default function Signup() {
       if (res.ok) {
         localStorage.setItem('user',  JSON.stringify(data.user));
         localStorage.setItem('token', data.token);
-
-        if (data.xpEarned) {
-          setXp({ earned: data.xpEarned, total: data.user.xp });
-          setTimeout(() => navigate('/expense-tracker'), 2000);
-        } else {
-          navigate('/expense-tracker');
-        }
+        navigate('/expense-tracker');
       } else {
         alert(data.message || 'Signup failed');
       }
@@ -88,12 +81,6 @@ export default function Signup() {
         <div className="lc-orb lc-orb-1" />
         <div className="lc-orb lc-orb-2" />
         <div className="lc-grid" />
-
-        {/* XP Popup */}
-        <div className={`xp-popup ${xp ? 'show' : ''}`}>
-          <div className="xp-amount">+{xp?.earned} XP</div>
-          <div className="xp-total">Total: {xp?.total} XP</div>
-        </div>
 
         <div className="login-container">
           <form className="login-form" onSubmit={handleSubmit}>
@@ -414,19 +401,4 @@ const css = `
     .login-form h2 { font-size:24px; }
   }
 
-  .xp-popup {
-    position:fixed; top:20px; left:50%;
-    transform:translateX(-50%) translateY(-100px);
-    background:linear-gradient(135deg,#E8C547 0%,#f5d253 100%);
-    color:#080A0F; padding:14px 28px; border-radius:12px;
-    font-family:'DM Sans',sans-serif; font-weight:700;
-    font-size:16px; box-shadow:0 8px 32px rgba(232,197,71,0.4);
-    z-index:1000; opacity:0; text-align:center;
-    transition:all 0.5s cubic-bezier(0.68,-0.55,0.265,1.55);
-  }
-  .xp-popup.show {
-    transform:translateX(-50%) translateY(0); opacity:1;
-  }
-  .xp-amount { font-size:22px; font-weight:900; }
-  .xp-total  { font-size:12px; font-weight:500; opacity:0.8; margin-top:2px; }
 `;

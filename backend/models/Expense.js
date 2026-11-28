@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { EXPENSE_CATEGORIES } from '../constants/expenseCategories.js';
 
 const expenseSchema = new mongoose.Schema({
   userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
@@ -12,9 +13,20 @@ const expenseSchema = new mongoose.Schema({
   },
   expenseType: {
     type: String,
-    enum: ['grocery', 'electronics', 'food', 'transport', 'entertainment', 'utilities', 'healthcare', 'education', 'shopping', 'other'],
+    enum: EXPENSE_CATEGORIES,
     default: 'other'
   },
+  recurringRuleId: { type: mongoose.Schema.Types.ObjectId, ref: 'RecurringTransaction' },
+  recurringOccurrenceId: { type: String },
 }, { timestamps: true });
+
+expenseSchema.index(
+  { recurringOccurrenceId: 1 },
+  {
+    unique: true,
+    partialFilterExpression: { recurringOccurrenceId: { $type: 'string' } },
+    name: 'unique_recurring_occurrence',
+  },
+);
 
 export default mongoose.model('Expense', expenseSchema);

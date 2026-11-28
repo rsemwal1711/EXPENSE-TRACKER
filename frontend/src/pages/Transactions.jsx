@@ -1,21 +1,13 @@
   import './Transactions.css';
   import { useState, useEffect, useCallback } from 'react';
   import { useNavigate } from 'react-router-dom';
+  import TransactionIcon from '../components/TransactionIcon';
+  import RecurringTransactions from '../components/RecurringTransactions';
 
   const API_BASE = import.meta.env.VITE_API_URL || (import.meta.env.DEV ? 'http://localhost:4000' : 'https://expense-tracker-backend-1ttg.onrender.com');
-
-  // ── XP helper: sync new XP total into localStorage ────────────────────────
-  const syncXpToStorage = (totalXp) => {
-    const raw = localStorage.getItem('user');
-    if (!raw) return;
-    const parsed = JSON.parse(raw);
-    parsed.xp = totalXp;
-    localStorage.setItem('user', JSON.stringify(parsed));
-  };
-  // ──────────────────────────────────────────────────────────────────────────
-
   const Transactions = () => {
     const [expenses, setExpenses] = useState([]);
+    const [visibleCount, setVisibleCount] = useState(5);
     const [search, setSearch] = useState('');
     const [sortBy, setSortBy] = useState('date');
     const [sortOrder, setSortOrder] = useState('desc');
@@ -26,18 +18,10 @@
     const [editExpense, setEditExpense] = useState({ title: '', amount: '', date: '', type: 'expense', expenseType: 'other' });
     const [deleteConfirm, setDeleteConfirm] = useState(null);
 
-    // ── XP toast state ────────────────────────────────────────────────────
-    const [xpToast, setXpToast] = useState(null); // { xpEarned, totalXp, milestoneMessage }
-
     const navigate = useNavigate();
 
     const userData = localStorage.getItem('user');
     const user = userData ? JSON.parse(userData) : null;
-
-    const showXpToast = (xpEarned, totalXp, milestoneMessage = null) => {
-      setXpToast({ xpEarned, totalXp, milestoneMessage });
-      setTimeout(() => setXpToast(null), 3500);
-    };
 
     const fetchExpenses = useCallback(async () => {
       if (!user?._id) return;
@@ -71,7 +55,6 @@
         });
         setExpenses(expenses.filter(e => e._id !== expenseId));
         setDeleteConfirm(null);
-        // No XP for delete
       } catch (err) {
         alert('Error deleting expense', err);
       }
@@ -94,17 +77,10 @@
       if (!response.ok) throw new Error('Failed to add');
       const data = await response.json();
 
-      // ── DEBUG: log everything ──
-      console.log('Full response:', JSON.stringify(data));
-
       const addedExpense = data.expense || data;
       setExpenses([addedExpense, ...expenses]);
       setNewExpense({ title: '', amount: '', date: '', type: 'expense', expenseType: 'other' });
       setShowAddForm(false);
-
-      // ── Force show toast regardless, for testing ──
-      syncXpToStorage(data.totalXp ?? 0);
-      showXpToast(data.xpEarned ?? 99, data.totalXp ?? 999, data.milestoneMessage ?? null);
 
     } catch (err) {
       console.error('Error adding expense:', err);
@@ -129,17 +105,10 @@
         if (!response.ok) throw new Error('Failed to update');
         const data = await response.json();
 
-        // Backend now returns { expense, xpEarned, totalXp }
         const updatedExpense = data.expense || data;
         setExpenses(expenses.map(exp => exp._id === editingId ? updatedExpense : exp));
         setEditingId(null);
         setEditExpense({ title: '', amount: '', date: '', type: 'expense', expenseType: 'other' });
-
-        // ── Show XP toast + sync to localStorage ──
-        if (data.xpEarned) {
-          syncXpToStorage(data.totalXp);
-          showXpToast(data.xpEarned, data.totalXp);
-        }
 
       } catch (err) {
         alert('Error updating expense', err);
@@ -171,58 +140,81 @@
         if (valA > valB) return sortOrder === 'asc' ? 1 : -1;
         return 0;
       });
+    const visibleTransactions = filtered.slice(0, visibleCount);
 
     const totalIncome = filtered.filter(e => e.type === 'income').reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
     const totalExpense = filtered.filter(e => e.type !== 'income').reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
     const total = totalIncome - totalExpense;
+    const incomeCount = filtered.filter(e => e.type === 'income').length;
+    const expenseCount = filtered.length - incomeCount;
 
     if (!user) return null;
 
     return (
       <div className="transactions-wrapper">
 
-        {/* ── XP Toast ── */}
-        {xpToast && (
-          <div className="xp-toast">
-            <span className="xp-toast-icon">⚡</span>
-            <div className="xp-toast-body">
-              <span className="xp-toast-earned">+{xpToast.xpEarned} XP earned!</span>
-              {xpToast.milestoneMessage && (
-                <span className="xp-toast-milestone">{xpToast.milestoneMessage}</span>
-              )}
-              <span className="xp-toast-total">Total: {xpToast.totalXp?.toLocaleString('en-IN')} XP</span>
-            </div>
-          </div>
-        )}
-
-        <section className="transactions-header">
-          <h2>Transactions</h2>
-          <p>All your recorded expenses in one place.</p>
-        </section>
-
-        {/* Add New Transaction Button */}
-        <section className="transactions-actions">
+        <section className="transactions-filters">
           <button
             className="primary-btn"
             onClick={() => setShowAddForm(!showAddForm)}
           >
             {showAddForm ? 'Cancel' : '+ Add Transaction'}
           </button>
+          <input
+            type="text"
+            placeholder="Search transactions..."
+            value={search}
+            onChange={e => { setSearch(e.target.value); setVisibleCount(5); }}
+          />
+          <input
+            type="month"
+            value={filterMonth}
+            onChange={e => { setFilterMonth(e.target.value); setVisibleCount(5); }}
+            aria-label="Filter by month"
+          />
+          <div className="transactions-select-wrap">
+            <select value={sortBy} onChange={e => { setSortBy(e.target.value); setVisibleCount(5); }} aria-label="Sort transactions by">
+              <option value="date">Sort by Date</option>
+              <option value="amount">Sort by Amount</option>
+              <option value="title">Sort by Title</option>
+            </select>
+          </div>
+          <div className="transactions-select-wrap">
+            <select value={sortOrder} onChange={e => { setSortOrder(e.target.value); setVisibleCount(5); }} aria-label="Sort order">
+              <option value="desc">Descending</option>
+              <option value="asc">Ascending</option>
+            </select>
+          </div>
+          {(search || filterMonth) && (
+            <button className="filter-clear-btn" onClick={() => { setSearch(''); setFilterMonth(''); setVisibleCount(5); }}>Clear Filters</button>
+          )}
         </section>
+
+        <RecurringTransactions />
 
         {/* Add Transaction Form */}
         {showAddForm && (
           <section className="transactions-form-card">
-            <form onSubmit={handleAdd} className="expense-form">
+            <div className="transactions-form-heading">
+              <div>
+                <p className="transactions-form-eyebrow">QUICK ENTRY</p>
+                <h3>Add a transaction</h3>
+              </div>
+              <p>Record income or expenses in a few steps.</p>
+            </div>
+            <form onSubmit={handleAdd} className={`expense-form ${newExpense.type === 'income' ? 'expense-form--income' : ''}`}>
               <div className="form-row">
-                <select
-                  value={newExpense.type}
-                  onChange={(e) => setNewExpense({ ...newExpense, type: e.target.value })}
-                  required
-                >
-                  <option value="expense">Expense</option>
-                  <option value="income">Income</option>
-                </select>
+                <div className="transaction-form-select-wrap">
+                  <select
+                    value={newExpense.type}
+                    onChange={(e) => setNewExpense({ ...newExpense, type: e.target.value })}
+                    aria-label="Transaction type"
+                    required
+                  >
+                    <option value="expense">Expense</option>
+                    <option value="income">Income</option>
+                  </select>
+                </div>
                 <input
                   type="text"
                   placeholder="Transaction title"
@@ -246,21 +238,29 @@
                   required
                 />
                 {newExpense.type === 'expense' && (
-                  <select
-                    value={newExpense.expenseType}
-                    onChange={(e) => setNewExpense({ ...newExpense, expenseType: e.target.value })}
-                  >
-                    <option value="grocery">Grocery</option>
-                    <option value="electronics">Electronics</option>
-                    <option value="food">Food</option>
-                    <option value="transport">Transport</option>
-                    <option value="entertainment">Entertainment</option>
-                    <option value="utilities">Utilities</option>
-                    <option value="healthcare">Healthcare</option>
-                    <option value="education">Education</option>
-                    <option value="shopping">Shopping</option>
-                    <option value="other">Other</option>
-                  </select>
+                  <div className="transaction-form-select-wrap">
+                    <select
+                      value={newExpense.expenseType}
+                      onChange={(e) => setNewExpense({ ...newExpense, expenseType: e.target.value })}
+                      aria-label="Transaction category"
+                    >
+                      <option value="grocery">Grocery</option>
+                      <option value="electronics">Electronics</option>
+                      <option value="food">Food</option>
+                      <option value="transport">Transport</option>
+                      <option value="entertainment">Entertainment</option>
+                      <option value="utilities">Utilities</option>
+                      <option value="healthcare">Healthcare</option>
+                      <option value="education">Education</option>
+                      <option value="shopping">Shopping</option>
+                      <option value="salary">Salary</option>
+                      <option value="rent">Rent</option>
+                      <option value="bills">Bills</option>
+                      <option value="subscriptions">Subscriptions</option>
+                      <option value="investments">Investments</option>
+                      <option value="other">Other</option>
+                    </select>
+                  </div>
                 )}
               </div>
               <div className="form-actions">
@@ -271,41 +271,32 @@
           </section>
         )}
 
-        {/* Filters */}
-        <section className="transactions-filters">
-          <input
-            type="text"
-            placeholder="Search by title..."
-            value={search}
-            onChange={e => setSearch(e.target.value)}
-          />
-          <input
-            type="month"
-            value={filterMonth}
-            onChange={e => setFilterMonth(e.target.value)}
-          />
-          <select value={sortBy} onChange={e => setSortBy(e.target.value)}>
-            <option value="date">Sort by Date</option>
-            <option value="amount">Sort by Amount</option>
-            <option value="title">Sort by Title</option>
-          </select>
-          <select value={sortOrder} onChange={e => setSortOrder(e.target.value)}>
-            <option value="desc">Descending</option>
-            <option value="asc">Ascending</option>
-          </select>
-          {(search || filterMonth) && (
-            <button className="filter-clear-btn" onClick={() => { setSearch(''); setFilterMonth(''); }}>Clear Filters</button>
-          )}
-        </section>
-
         {/* Summary */}
         <section className="transactions-summary">
-          <span>Showing {filtered.length} transaction{filtered.length !== 1 ? 's' : ''}</span>
-          <div className="summary-totals">
-            <span className="summary-income">Income: ₹{filtered.filter(e => e.type === 'income').reduce((sum, e) => sum + (Number(e.amount) || 0), 0).toLocaleString('en-IN')}</span>
-            <span className="summary-expense">Expenses: ₹{filtered.filter(e => e.type !== 'income').reduce((sum, e) => sum + (Number(e.amount) || 0), 0).toLocaleString('en-IN')}</span>
-            <span className="summary-total">Balance: ₹{total.toLocaleString('en-IN')}</span>
-          </div>
+          <article className="transaction-stat transaction-stat--expense">
+            <span className="transaction-stat-icon" aria-hidden="true">▣</span>
+            <div>
+              <p>Total Expenses</p>
+              <strong>₹{totalExpense.toLocaleString('en-IN')}</strong>
+              <span>{expenseCount} expense transaction{expenseCount !== 1 ? 's' : ''}</span>
+            </div>
+          </article>
+          <article className="transaction-stat transaction-stat--income">
+            <span className="transaction-stat-icon" aria-hidden="true">↗</span>
+            <div>
+              <p>Total Income</p>
+              <strong>₹{totalIncome.toLocaleString('en-IN')}</strong>
+              <span>{incomeCount} income transaction{incomeCount !== 1 ? 's' : ''}</span>
+            </div>
+          </article>
+          <article className="transaction-stat transaction-stat--balance">
+            <span className="transaction-stat-icon" aria-hidden="true">⚖</span>
+            <div>
+              <p>Balance</p>
+              <strong>₹{total.toLocaleString('en-IN')}</strong>
+              <span>Income minus expenses</span>
+            </div>
+          </article>
         </section>
 
         {/* Table */}
@@ -326,7 +317,7 @@
                 </tr>
               </thead>
               <tbody>
-                {filtered.map((expense, index) => (
+                {visibleTransactions.map((expense, index) => (
                  <tr 
                   key={expense._id} 
                   onClick={() => navigate(`/transaction/${expense._id}`)}
@@ -376,8 +367,22 @@
                             {expense.type === 'income' ? 'Income' : 'Expense'}
                           </span>
                         </td>
-                        <td data-label="Title">{expense.title}</td>
-                        <td data-label="Category">{expense.expenseType || 'Other'}</td>
+                        <td data-label="Title">
+                          <span className="transaction-title-cell">
+                            {expense.title}
+                            {expense.recurringOccurrenceId && <span className="transaction-source-badge">Recurring</span>}
+                          </span>
+                        </td>
+                        <td data-label="Category">
+                          <span className="transaction-category">
+                            <TransactionIcon
+                              title={expense.title}
+                              category={expense.expenseType}
+                              type={expense.type}
+                            />
+                            {expense.expenseType || 'Other'}
+                          </span>
+                        </td>
                         <td data-label="Date">{expense.date}</td>
                         <td data-label="Amount" className={expense.type === 'income' ? 'amount-income' : 'amount-expense'}>
                           {expense.type === 'income' ? '+' : '-'}₹{Number(expense.amount).toLocaleString('en-IN')}
@@ -392,6 +397,20 @@
                 ))}
               </tbody>
             </table>
+          )}
+          <div className="transactions-table-footer">
+            Showing {visibleTransactions.length} of {filtered.length} transaction{filtered.length !== 1 ? 's' : ''}
+          </div>
+          {filtered.length > 5 && (
+            <button
+              type="button"
+              className="primary-btn transactions-show-more"
+              onClick={() => setVisibleCount(count => (
+                count >= filtered.length ? 5 : Math.min(count + 5, filtered.length)
+              ))}
+            >
+              {visibleCount >= filtered.length ? 'Show fewer transactions' : 'Show more transactions'}
+            </button>
           )}
         </section>
 

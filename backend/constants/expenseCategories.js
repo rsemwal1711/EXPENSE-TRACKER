@@ -1,0 +1,17 @@
+export const EXPENSE_CATEGORIES = [
+  'grocery',
+  'electronics',
+  'food',
+  'transport',
+  'entertainment',
+  'utilities',
+  'healthcare',
+  'education',
+  'shopping',
+  'salary',
+  'rent',
+  'bills',
+  'subscriptions',
+  'investments',
+  'other',
+];

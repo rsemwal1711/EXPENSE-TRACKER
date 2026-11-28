@@ -1,6 +1,7 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import './Settings.css';
+import ConfirmDialog from '../components/ConfirmDialog';
 
 const API_BASE = import.meta.env.VITE_API_URL || (import.meta.env.DEV ? 'http://localhost:4000' : 'https://expense-tracker-backend-1ttg.onrender.com');
 
@@ -13,6 +14,8 @@ const Settings = () => {
 
   const [name, setName] = useState(user?.name || '');
   const [email, setEmail] = useState(user?.email || '');
+  const [profilePictureUrl, setProfilePictureUrl] = useState(user?.profilePicture || '');
+  const [profilePictureLoading, setProfilePictureLoading] = useState(false);
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -26,8 +29,57 @@ const Settings = () => {
   const [compactView, setCompactView] = useState(false);
   const [autoBackup, setAutoBackup] = useState(true);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [showClearGoalsConfirm, setShowClearGoalsConfirm] = useState(false);
+  const [clearGoalsMessage, setClearGoalsMessage] = useState('');
   const [expenses, setExpenses] = useState([]);
   const [prefLoading, setPrefLoading] = useState(false);
+  const profilePictureInputRef = useRef(null);
+  const profilePictureObjectUrlRef = useRef(null);
+
+  useEffect(() => {
+    let active = true;
+    let objectUrl = null;
+
+    const fetchProfilePicture = async () => {
+      try {
+        const res = await fetch(`${API_BASE}/users/profile-picture`, {
+          headers: { Authorization: `Bearer ${token}` }
+        });
+        if (res.status === 404) return;
+        if (!res.ok) throw new Error('Failed to load profile picture.');
+
+        const imageUrl = URL.createObjectURL(await res.blob());
+        if (!active) {
+          URL.revokeObjectURL(imageUrl);
+          return;
+        }
+
+        objectUrl = imageUrl;
+        if (profilePictureObjectUrlRef.current) {
+          URL.revokeObjectURL(profilePictureObjectUrlRef.current);
+        }
+        profilePictureObjectUrlRef.current = imageUrl;
+        setProfilePictureUrl(imageUrl);
+      } catch (error) {
+        console.error('Failed to load profile picture:', error);
+      }
+    };
+
+    if (user?._id && token) fetchProfilePicture();
+    return () => {
+      active = false;
+      if (objectUrl && profilePictureObjectUrlRef.current === objectUrl) {
+        URL.revokeObjectURL(objectUrl);
+        profilePictureObjectUrlRef.current = null;
+      }
+    };
+  }, [user?._id, token]);
+
+  useEffect(() => () => {
+    if (profilePictureObjectUrlRef.current) {
+      URL.revokeObjectURL(profilePictureObjectUrlRef.current);
+    }
+  }, []);
 
   // ── Fetch preferences from localStorage (no backend route yet)
   useEffect(() => {
@@ -117,6 +169,75 @@ const Settings = () => {
     }
   };
 
+  const handleProfilePictureUpload = async (event) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+      setProfileMsg('Choose a JPG, PNG, or WebP image.');
+      event.target.value = '';
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setProfileMsg('Profile pictures must be 5 MB or smaller.');
+      event.target.value = '';
+      return;
+    }
+
+    setProfilePictureLoading(true);
+    setProfileMsg('');
+    try {
+      const formData = new FormData();
+      formData.append('profilePicture', file);
+      const res = await fetch(`${API_BASE}/users/profile-picture`, {
+        method: 'PUT',
+        headers: { Authorization: `Bearer ${token}` },
+        body: formData
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.message || 'Failed to upload profile picture.');
+
+      if (profilePictureObjectUrlRef.current) {
+        URL.revokeObjectURL(profilePictureObjectUrlRef.current);
+      }
+      const imageUrl = URL.createObjectURL(file);
+      profilePictureObjectUrlRef.current = imageUrl;
+      setProfilePictureUrl(imageUrl);
+      setProfileMsg('Profile picture saved successfully!');
+      window.dispatchEvent(new CustomEvent('userProfileUpdated'));
+    } catch (error) {
+      setProfileMsg(error.message || 'Failed to upload profile picture.');
+    } finally {
+      setProfilePictureLoading(false);
+      event.target.value = '';
+    }
+  };
+
+  const handleRemoveProfilePicture = async () => {
+    setProfilePictureLoading(true);
+    setProfileMsg('');
+    try {
+      const res = await fetch(`${API_BASE}/users/profile-picture`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.message || 'Failed to remove profile picture.');
+
+      if (profilePictureObjectUrlRef.current) {
+        URL.revokeObjectURL(profilePictureObjectUrlRef.current);
+        profilePictureObjectUrlRef.current = null;
+      }
+      setProfilePictureUrl(user?.profilePicture || '');
+      setProfileMsg('Profile picture removed.');
+      window.dispatchEvent(new CustomEvent('userProfileUpdated'));
+    } catch (error) {
+      setProfileMsg(error.message || 'Failed to remove profile picture.');
+    } finally {
+      setProfilePictureLoading(false);
+    }
+  };
+
   // ── Change password
   const handleChangePassword = async () => {
     if (!currentPassword || !newPassword || !confirmPassword)
@@ -190,12 +311,31 @@ const Settings = () => {
 
   return (
     <div className="settings-wrapper">
+      <header className="settings-page-header">
+        <div>
+          <p className="settings-page-eyebrow">ACCOUNT CONTROL CENTER</p>
+          <h1>Settings</h1>
+          <p className="settings-page-description">
+            Manage your profile, security, preferences, and account data.
+          </p>
+        </div>
+        <div className="settings-signed-in">
+          <span className="settings-online-indicator" />
+          <span>Signed in as</span>
+          <strong>{user.name}</strong>
+        </div>
+      </header>
 
+      <div className="settings-content-grid">
       {/* Account Overview */}
       <section className="settings-card overview">
         <div className="settings-header">
           <h3>Account Overview</h3>
-          <div className="user-avatar-large">{user.name?.charAt(0).toUpperCase()}</div>
+          <div className="user-avatar-large settings-avatar-image">
+            {profilePictureUrl
+              ? <img src={profilePictureUrl} alt={`${user.name}'s profile`} />
+              : user.name?.charAt(0).toUpperCase()}
+          </div>
         </div>
         <div className="account-stats">
           <div className="stat-item">
@@ -204,11 +344,11 @@ const Settings = () => {
           </div>
           <div className="stat-item">
             <span className="stat-label">Current Balance</span>
-            <span className="stat-value">₹{total.toLocaleString('en-IN')}</span>
+            <span className={`stat-value ${total > 0 ? 'money-positive' : total < 0 ? 'money-negative' : ''}`}>₹{total.toLocaleString('en-IN')}</span>
           </div>
           <div className="stat-item">
             <span className="stat-label">Average Expense</span>
-            <span className="stat-value">₹{Math.round(accountStats.avgExpense).toLocaleString('en-IN')}</span>
+            <span className="stat-value money-negative">₹{Math.round(accountStats.avgExpense).toLocaleString('en-IN')}</span>
           </div>
           <div className="stat-item">
             <span className="stat-label">Member Since</span>
@@ -222,8 +362,47 @@ const Settings = () => {
       </section>
 
       {/* Profile Settings */}
-      <section className="settings-card">
+      <section className="settings-card settings-profile">
         <h3>Profile Settings</h3>
+        <div className="settings-profile-picture-control">
+          <div className="settings-profile-picture-preview">
+            {profilePictureUrl
+              ? <img src={profilePictureUrl} alt="" />
+              : user.name?.charAt(0).toUpperCase()}
+          </div>
+          <div className="settings-profile-picture-details">
+            <strong>Profile picture</strong>
+            <span>JPG, PNG, or WebP · up to 5 MB</span>
+            <div className="settings-profile-picture-actions">
+              <input
+                ref={profilePictureInputRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                aria-label="Choose a profile picture"
+                className="settings-profile-picture-input"
+                onChange={handleProfilePictureUpload}
+              />
+              <button
+                className="settings-outline-btn"
+                type="button"
+                disabled={profilePictureLoading}
+                onClick={() => profilePictureInputRef.current?.click()}
+              >
+                {profilePictureLoading ? 'Saving...' : profilePictureUrl ? 'Change photo' : 'Upload photo'}
+              </button>
+              {profilePictureUrl && (
+                <button
+                  className="settings-outline-btn"
+                  type="button"
+                  disabled={profilePictureLoading}
+                  onClick={handleRemoveProfilePicture}
+                >
+                  Remove
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
         <div className="settings-field">
           <label>Full Name</label>
           <input
@@ -253,7 +432,7 @@ const Settings = () => {
       </section>
 
       {/* Security */}
-      <section className="settings-card">
+      <section className="settings-card settings-security">
         <h3>Security Settings</h3>
         <div className="settings-field">
           <label>Current Password</label>
@@ -293,7 +472,7 @@ const Settings = () => {
       </section>
 
       {/* Preferences */}
-      <section className="settings-card">
+      <section className="settings-card settings-preferences">
         <h3>Preferences</h3>
 
         <div className="settings-field">
@@ -384,7 +563,7 @@ const Settings = () => {
       </section>
 
       {/* Data Management */}
-      <section className="settings-card">
+      <section className="settings-card settings-data-management">
         <h3>Data Management</h3>
         <div className="settings-data-row">
           <div className="data-info">
@@ -403,14 +582,15 @@ const Settings = () => {
           <button
             className="settings-outline-btn warning"
             onClick={() => {
-              if (confirm('Are you sure you want to clear all goals?')) {
-                localStorage.removeItem('goals');
-                alert('Goals cleared successfully.');
-              }
+              setClearGoalsMessage('');
+              setShowClearGoalsConfirm(true);
             }}
           >
             Clear Goals
           </button>
+          {clearGoalsMessage && (
+            <p className="settings-msg success">{clearGoalsMessage}</p>
+          )}
         </div>
         <div className="settings-data-row">
           <div className="data-info">
@@ -448,7 +628,7 @@ const Settings = () => {
       </section>
 
       {/* Danger Zone */}
-      <section className="settings-card danger">
+      <section className="settings-card danger settings-danger-zone">
         <h3>Danger Zone</h3>
         <div className="settings-data-row">
           <div className="data-info">
@@ -489,7 +669,20 @@ const Settings = () => {
           )}
         </div>
       </section>
+      </div>
 
+      <ConfirmDialog
+        open={showClearGoalsConfirm}
+        title="Clear saved goals?"
+        message="This will remove saved goals from this device. This action cannot be undone."
+        confirmLabel="Clear goals"
+        onCancel={() => setShowClearGoalsConfirm(false)}
+        onConfirm={() => {
+          localStorage.removeItem('goals');
+          setShowClearGoalsConfirm(false);
+          setClearGoalsMessage('Goals cleared successfully.');
+        }}
+      />
     </div>
   );
 };

@@ -8,7 +8,11 @@ const userSchema = new mongoose.Schema({
   googleId: String,
   provider: { type: String, default: 'local' },
   profilePicture: String,
-  xp: { type: Number, default: 0 },
+  profilePictureData: Buffer,
+  profilePictureContentType: {
+    type: String,
+    enum: ['image/jpeg', 'image/png', 'image/webp']
+  },
   expenses: { type: Array, default: [] },
   createdAt: { type: Date, default: Date.now }
 });

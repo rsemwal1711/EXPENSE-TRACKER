@@ -3,6 +3,34 @@
   import { generateToken } from "../middleware/authMiddleware.js";
   import User from '../models/User.js';
 
+  const getProfilePictureContentType = (file) => {
+    const { buffer, mimetype } = file;
+    if (!Buffer.isBuffer(buffer)) return null;
+
+    if (
+      mimetype === 'image/jpeg' &&
+      buffer.length >= 3 &&
+      buffer[0] === 0xff &&
+      buffer[1] === 0xd8 &&
+      buffer[2] === 0xff
+    ) return mimetype;
+
+    if (
+      mimetype === 'image/png' &&
+      buffer.length >= 8 &&
+      buffer.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))
+    ) return mimetype;
+
+    if (
+      mimetype === 'image/webp' &&
+      buffer.length >= 12 &&
+      buffer.toString('ascii', 0, 4) === 'RIFF' &&
+      buffer.toString('ascii', 8, 12) === 'WEBP'
+    ) return mimetype;
+
+    return null;
+  };
+
   // SIGNUP
   export const signup = async (req, res) => {
     const { name, email, password } = req.body;
@@ -25,7 +53,6 @@
         name,
         email,
         password: hashedPassword,
-        xp: 10,
         expenses: []
       });
 
@@ -39,10 +66,8 @@
           _id: newUser._id,  // ✅ fixed
           id: newUser._id,   // ✅ kept for compatibility
           name: newUser.name,
-          email: newUser.email,
-          xp: newUser.xp
+          email: newUser.email
         },
-        xpEarned: 10,
         token
       });
 
@@ -53,6 +78,90 @@
       } else {
         res.status(500).json({ message: err.message || "Server error" });
       }
+    }
+  };
+
+  // Store profile pictures as bounded binary data on the user's MongoDB document.
+  export const uploadProfilePicture = async (req, res) => {
+    if (!req.file) {
+      return res.status(400).json({ message: 'Choose a PNG, JPEG, or WebP image.' });
+    }
+
+    const contentType = getProfilePictureContentType(req.file);
+    if (!contentType) {
+      return res.status(400).json({ message: 'The uploaded file is not a valid PNG, JPEG, or WebP image.' });
+    }
+
+    try {
+      const updatedUser = await User.findByIdAndUpdate(
+        req.user.id,
+        {
+          profilePictureData: req.file.buffer,
+          profilePictureContentType: contentType
+        },
+        { new: true, runValidators: true }
+      ).maxTimeMS(10000);
+
+      if (!updatedUser) {
+        return res.status(404).json({ message: 'User not found' });
+      }
+
+      res.json({ message: 'Profile picture uploaded successfully.' });
+    } catch (err) {
+      console.error('Profile picture upload error:', err.message);
+      if (err.name === 'MongoServerSelectionError') {
+        return res.status(503).json({ message: 'Database connection failed' });
+      }
+      res.status(500).json({ message: 'Failed to save profile picture.' });
+    }
+  };
+
+  export const getProfilePicture = async (req, res) => {
+    try {
+      const user = await User.findById(req.user.id).maxTimeMS(10000);
+      if (!user) {
+        return res.status(404).json({ message: 'User not found' });
+      }
+      if (!user.profilePictureData || !user.profilePictureContentType) {
+        return res.status(404).json({ message: 'No profile picture found' });
+      }
+
+      res.set('Content-Type', user.profilePictureContentType);
+      res.set('Cache-Control', 'private, no-store');
+      res.send(user.profilePictureData);
+    } catch (err) {
+      console.error('Profile picture retrieval error:', err.message);
+      if (err.name === 'MongoServerSelectionError') {
+        return res.status(503).json({ message: 'Database connection failed' });
+      }
+      res.status(500).json({ message: 'Failed to retrieve profile picture.' });
+    }
+  };
+
+  export const deleteProfilePicture = async (req, res) => {
+    try {
+      const user = await User.findByIdAndUpdate(
+        req.user.id,
+        {
+          $unset: {
+            profilePictureData: 1,
+            profilePictureContentType: 1
+          }
+        },
+        { new: true }
+      ).maxTimeMS(10000);
+
+      if (!user) {
+        return res.status(404).json({ message: 'User not found' });
+      }
+
+      res.json({ message: 'Profile picture removed successfully.' });
+    } catch (err) {
+      console.error('Profile picture removal error:', err.message);
+      if (err.name === 'MongoServerSelectionError') {
+        return res.status(503).json({ message: 'Database connection failed' });
+      }
+      res.status(500).json({ message: 'Failed to remove profile picture.' });
     }
   };
 
@@ -76,10 +185,6 @@
       if (!isPasswordValid)
         return res.status(401).json({ message: "Invalid email or password" });
 
-      // Add 10 XP on login
-      user.xp = (user.xp || 0) + 10;
-      await user.save();
-
       const token = generateToken(user);
 
       req.session.user = {
@@ -95,10 +200,8 @@
           _id: user._id,  // ✅ fixed
           id: user._id,   // ✅ kept for compatibility
           name: user.name,
-          email: user.email,
-          xp: user.xp
+          email: user.email
         },
-        xpEarned: 10,
         token
       });
 

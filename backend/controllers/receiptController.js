@@ -100,6 +100,19 @@ export const getReceiptsByYear = async (req, res) => {
   }
 };
 
+export const getRecentReceipts = async (req, res) => {
+  try {
+    const receipts = await prisma.receipt.findMany({
+      where: { userId: req.user.id },
+      orderBy: { createdAt: 'desc' },
+      take: 6,
+    });
+    res.json(receipts);
+  } catch (err) {
+    res.status(500).json({ message: err.message });
+  }
+};
+
 // Delete a receipt
 export const deleteReceipt = async (req, res) => {
   try {

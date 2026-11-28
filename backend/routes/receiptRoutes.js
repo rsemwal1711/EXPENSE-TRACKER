@@ -5,6 +5,7 @@ import {
   getReceiptByTransaction,
   getReceiptsByMonth,
   getReceiptsByYear,
+  getRecentReceipts,
   deleteReceipt,
 } from '../controllers/receiptController.js';
 import { authenticateToken } from '../middleware/authMiddleware.js';
@@ -15,6 +16,7 @@ const router = express.Router();
 const upload = multer({ dest: 'uploads/' });
 
 router.post('/receipts/upload', authenticateToken, upload.single('receipt'), uploadReceipt);
+router.get('/receipts/recent', authenticateToken, getRecentReceipts);
 router.get('/receipts/transaction/:transactionId', authenticateToken, getReceiptByTransaction);
 router.get('/receipts/month/:month', authenticateToken, getReceiptsByMonth);
 router.get('/receipts/year/:year', authenticateToken, getReceiptsByYear);

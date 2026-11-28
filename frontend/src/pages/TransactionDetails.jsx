@@ -1,16 +1,9 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import './Transactions.css';
+import ConfirmDialog from '../components/ConfirmDialog';
 
 const API_BASE = import.meta.env.VITE_API_URL || (import.meta.env.DEV ? 'http://localhost:4000' : 'https://expense-tracker-backend-1ttg.onrender.com');
-
-const syncXpToStorage = (totalXp) => {
-  const raw = localStorage.getItem('user');
-  if (!raw) return;
-  const parsed = JSON.parse(raw);
-  parsed.xp = totalXp;
-  localStorage.setItem('user', JSON.stringify(parsed));
-};
 
 const TransactionDetails = () => {
   const { id } = useParams();
@@ -19,19 +12,16 @@ const TransactionDetails = () => {
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState(false);
   const [editData, setEditData] = useState({ title: '', amount: '', date: '' });
-  const [xpToast, setXpToast] = useState(null);
   const [receipt, setReceipt] = useState(null);
   const [receiptLoading, setReceiptLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
   const [receiptFile, setReceiptFile] = useState(null);
+  const [confirmAction, setConfirmAction] = useState(null);
+  const [deleteError, setDeleteError] = useState('');
+  const [deleting, setDeleting] = useState(false);
 
   const userData = localStorage.getItem('user');
   const user = userData ? JSON.parse(userData) : null;
-
-  const showXpToast = (xpEarned, totalXp) => {
-    setXpToast({ xpEarned, totalXp });
-    setTimeout(() => setXpToast(null), 3500);
-  };
 
   const fetchExpense = async () => {
     if (!user?._id || !id) return;
@@ -119,16 +109,21 @@ const TransactionDetails = () => {
 
   const handleReceiptDelete = async () => {
     if (!receipt) return;
-    if (!confirm('Delete this receipt?')) return;
     const token = localStorage.getItem('token');
+    setDeleting(true);
+    setDeleteError('');
     try {
-      await fetch(`${API_BASE}/receipts/${receipt.id}`, {
+      const response = await fetch(`${API_BASE}/receipts/${receipt.id}`, {
         method: 'DELETE',
         headers: { 'Authorization': `Bearer ${token}` }
       });
+      if (!response.ok) throw new Error('Could not delete receipt.');
       setReceipt(null);
+      setConfirmAction(null);
     } catch (err) {
-      alert('Delete failed: ' + err.message);
+      setDeleteError(err.message || 'Could not delete receipt.');
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -164,10 +159,6 @@ const TransactionDetails = () => {
       const updatedExpense = data.expense || data;
       setExpense(updatedExpense);
       setEditing(false);
-      if (data.xpEarned) {
-        syncXpToStorage(data.totalXp);
-        showXpToast(data.xpEarned, data.totalXp);
-      }
     } catch (err) {
       alert('Error updating transaction', err);
     }
@@ -175,16 +166,20 @@ const TransactionDetails = () => {
 
   const handleDelete = async () => {
     if (!user?._id) return;
-    if (!confirm('Are you sure you want to delete this transaction?')) return;
     const token = localStorage.getItem('token');
+    setDeleting(true);
+    setDeleteError('');
     try {
-      await fetch(`${API_BASE}/expenses/${user._id}/${id}`, {
+      const response = await fetch(`${API_BASE}/expenses/${user._id}/${id}`, {
         method: 'DELETE',
         headers: { 'Authorization': `Bearer ${token}` }
       });
+      if (!response.ok) throw new Error('Could not delete transaction.');
       navigate('/expense-tracker');
     } catch (err) {
-      alert('Error deleting transaction', err);
+      setDeleteError(err.message || 'Could not delete transaction.');
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -221,16 +216,6 @@ const TransactionDetails = () => {
   return (
     <div className="transactions-wrapper">
 
-      {xpToast && (
-        <div className="xp-toast">
-          <span className="xp-toast-icon">⚡</span>
-          <div className="xp-toast-body">
-            <span className="xp-toast-earned">+{xpToast.xpEarned} XP earned!</span>
-            <span className="xp-toast-total">Total: {xpToast.totalXp?.toLocaleString('en-IN')} XP</span>
-          </div>
-        </div>
-      )}
-
       <section className="transactions-header">
         <h2>Transaction Details</h2>
         <p>View and manage your transaction</p>
@@ -240,7 +225,10 @@ const TransactionDetails = () => {
         <button className="primary-btn" onClick={() => setEditing(!editing)}>
           {editing ? 'Cancel Edit' : 'Edit Transaction'}
         </button>
-        <button className="cancel-btn" onClick={handleDelete}
+        <button className="cancel-btn" onClick={() => {
+          setDeleteError('');
+          setConfirmAction('transaction');
+        }}
           style={{ background: '#dc3545', borderColor: '#dc3545', color: 'white' }}>
           Delete Transaction
         </button>
@@ -276,7 +264,9 @@ const TransactionDetails = () => {
             </div>
             <div className="detail-row">
               <span className="detail-label">Amount:</span>
-              <span className="detail-value">₹{Number(expense.amount).toLocaleString('en-IN')}</span>
+              <span className={`detail-value ${expense.type === 'income' ? 'amount-income' : 'amount-expense'}`}>
+                {expense.type === 'income' ? '+' : '−'}₹{Number(expense.amount).toLocaleString('en-IN')}
+              </span>
             </div>
             <div className="detail-row">
               <span className="detail-label">Date:</span>
@@ -308,7 +298,10 @@ const TransactionDetails = () => {
               )}
               <div className="receipt-actions">
                  <a href={receipt.fileUrl} target="_blank" rel="noreferrer" className="edit-btn">View</a>
-                <button className="delete-btn" onClick={handleReceiptDelete}>Delete</button>
+                <button className="delete-btn" onClick={() => {
+                  setDeleteError('');
+                  setConfirmAction('receipt');
+                }}>Delete</button>
               </div>
             </div>
           ) : (
@@ -336,6 +329,21 @@ const TransactionDetails = () => {
         </div>
       </section>
 
+      <ConfirmDialog
+        open={Boolean(confirmAction)}
+        title={confirmAction === 'receipt' ? 'Delete receipt?' : 'Delete transaction?'}
+        message={confirmAction === 'receipt'
+          ? 'This receipt will be permanently removed from your account.'
+          : 'This transaction will be permanently removed from your account.'}
+        confirmLabel={confirmAction === 'receipt' ? 'Delete receipt' : 'Delete transaction'}
+        isBusy={deleting}
+        error={deleteError}
+        onCancel={() => {
+          setConfirmAction(null);
+          setDeleteError('');
+        }}
+        onConfirm={confirmAction === 'receipt' ? handleReceiptDelete : handleDelete}
+      />
     </div>
   );
 };

@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import './Transactions.css';
+import ConfirmDialog from '../components/ConfirmDialog';
 
 const API_BASE =
   import.meta.env.VITE_API_URL ||
@@ -8,13 +9,17 @@ const API_BASE =
     ? 'http://localhost:4000'
     : 'https://expense-tracker-backend-1ttg.onrender.com');
 
-const Receipts = ({ expenses = [] }) => {
+const Receipts = ({ expenses = [], onBack }) => {
   const navigate = useNavigate();
 
   const [receipts, setReceipts] = useState([]);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [receiptToDelete, setReceiptToDelete] = useState(null);
+  const [deleteError, setDeleteError] = useState('');
+  const [deletingReceipt, setDeletingReceipt] = useState(false);
 
-  const [filterType, setFilterType] = useState('month');
+  const [filterType, setFilterType] = useState('recent');
 
   const [selectedMonth, setSelectedMonth] = useState(
     new Date().toISOString().slice(0, 7)
@@ -34,8 +39,9 @@ const Receipts = ({ expenses = [] }) => {
     setLoading(true);
 
     try {
-      const url =
-        filterType === 'month'
+      const url = filterType === 'recent'
+        ? `${API_BASE}/receipts/recent`
+        : filterType === 'month'
           ? `${API_BASE}/receipts/month/${selectedMonth}`
           : `${API_BASE}/receipts/year/${selectedYear}`;
 
@@ -46,13 +52,13 @@ const Receipts = ({ expenses = [] }) => {
       });
 
       const data = await res.json();
-
-      console.log('Receipts:', data);
-      console.log('Expenses:', expenses);
-
+      if (!res.ok) throw new Error(data.message || 'Could not load receipts.');
       setReceipts(Array.isArray(data) ? data : []);
+      setError('');
     } catch (err) {
       console.error('Fetch receipts error:', err);
+      setReceipts([]);
+      setError(err.message || 'Could not load receipts.');
     } finally {
       setLoading(false);
     }
@@ -76,18 +82,15 @@ const Receipts = ({ expenses = [] }) => {
   }, [expenses.length]);
 
   // Delete receipt
-  const handleDelete = async receipt => {
-    const confirmDelete = window.confirm(
-      'Delete this receipt?'
-    );
-
-    if (!confirmDelete) return;
-
+  const handleDelete = async () => {
+    if (!receiptToDelete) return;
     const token = localStorage.getItem('token');
 
+    setDeletingReceipt(true);
+    setDeleteError('');
     try {
-      await fetch(
-        `${API_BASE}/receipts/${receipt._id || receipt.id}`,
+      const response = await fetch(
+        `${API_BASE}/receipts/${receiptToDelete._id || receiptToDelete.id}`,
         {
           method: 'DELETE',
           headers: {
@@ -95,17 +98,24 @@ const Receipts = ({ expenses = [] }) => {
           },
         }
       );
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        throw new Error(data.message || 'Could not delete receipt.');
+      }
 
       setReceipts(prev =>
         prev.filter(
           r =>
             (r._id || r.id) !==
-            (receipt._id || receipt.id)
+            (receiptToDelete._id || receiptToDelete.id)
         )
       );
+      setReceiptToDelete(null);
     } catch (err) {
       console.error(err);
-      alert('Delete failed');
+      setDeleteError(err.message || 'Could not delete receipt.');
+    } finally {
+      setDeletingReceipt(false);
     }
   };
 
@@ -121,31 +131,17 @@ const Receipts = ({ expenses = [] }) => {
   };
 
   return (
-    <div className="transactions-wrapper">
-
-      {/* Header */}
-      <section className="transactions-header">
-        <h2>Receipts</h2>
-        <p>View and manage your uploaded receipts.</p>
-      </section>
-
-      {/* Back Button */}
-      <section className="transactions-actions">
-        <button
-          className="cancel-btn"
-          onClick={() => navigate('/expense-tracker')}
-        >
-          ← Back to Dashboard
-        </button>
-      </section>
-
+    <div className="transactions-wrapper receipts-page">
       {/* Filters */}
       <section className="transactions-filters">
-
+        <button className="receipts-back-btn" onClick={onBack}>
+          ← Overview
+        </button>
         <select
           value={filterType}
           onChange={e => setFilterType(e.target.value)}
         >
+          <option value="recent">Recent receipts</option>
           <option value="month">By Month</option>
           <option value="year">By Year</option>
         </select>
@@ -157,20 +153,33 @@ const Receipts = ({ expenses = [] }) => {
             onChange={e => setSelectedMonth(e.target.value)}
           />
         ) : (
-          <select
-            value={selectedYear}
-            onChange={e => setSelectedYear(e.target.value)}
-          >
-            {[2024, 2025, 2026, 2027].map(year => (
-              <option key={year} value={year}>
-                {year}
-              </option>
-            ))}
-          </select>
+          filterType === 'year' && (
+            <select
+              value={selectedYear}
+              onChange={e => setSelectedYear(e.target.value)}
+            >
+              {[2024, 2025, 2026, 2027].map(year => (
+                <option key={year} value={year}>
+                  {year}
+                </option>
+              ))}
+            </select>
+          )
         )}
       </section>
 
       {/* Receipts */}
+      <section className="receipts-section-heading">
+        <div>
+          <h3>{filterType === 'recent' ? 'Your recent receipts' : 'Your receipts'}</h3>
+          <p>
+            {filterType === 'recent'
+              ? `Showing your latest ${receipts.length} receipt${receipts.length === 1 ? '' : 's'}.`
+              : `Showing ${receipts.length} receipt${receipts.length === 1 ? '' : 's'} for the selected ${filterType}.`}
+          </p>
+        </div>
+      </section>
+
       <section
         className="transactions-table-card"
         style={{ padding: '20px' }}
@@ -187,6 +196,9 @@ const Receipts = ({ expenses = [] }) => {
             Loading receipts...
           </p>
 
+        ) : error ? (
+          <p className="receipts-error" role="alert">{error}</p>
+
         ) : receipts.length === 0 ? (
 
           <p
@@ -197,7 +209,9 @@ const Receipts = ({ expenses = [] }) => {
               fontSize: '13px',
             }}
           >
-            No receipts found for this {filterType}.
+            {filterType === 'recent'
+              ? 'No receipts uploaded yet. Receipts added to transactions will show up here.'
+              : `No receipts found for this ${filterType}.`}
           </p>
 
         ) : (
@@ -210,7 +224,7 @@ const Receipts = ({ expenses = [] }) => {
                 getMatchedExpense(receipt);
 
               const title =
-                matchedExpense?.title || 'Untitled';
+                matchedExpense?.title || receipt.fileName || 'Receipt';
 
               return (
 
@@ -228,9 +242,6 @@ const Receipts = ({ expenses = [] }) => {
                         className="receipt-card-img"
                       />
 
-                      <p className="receipt-title-below">
-                        {title}
-                      </p>
                     </>
                   ) : (
 
@@ -239,17 +250,21 @@ const Receipts = ({ expenses = [] }) => {
 
                       <span>📄</span>
 
-                      <p className="receipt-title-below">
-                        {title}
-                      </p>
-
                     </div>
                   )}
 
                   {/* Receipt Info */}
                   <div className="receipt-card-info">
-
-                   
+                    <p className="receipt-card-name" title={title}>{title}</p>
+                    <p className="receipt-card-date">
+                      {receipt.createdAt
+                        ? new Date(receipt.createdAt).toLocaleDateString('en-IN', {
+                          day: 'numeric',
+                          month: 'short',
+                          year: 'numeric',
+                        })
+                        : 'Receipt'}
+                    </p>
 
                     <div className="receipt-card-actions">
 
@@ -264,9 +279,10 @@ const Receipts = ({ expenses = [] }) => {
 
                       <button
                         className="delete-btn"
-                        onClick={() =>
-                          handleDelete(receipt)
-                        }
+                        onClick={() => {
+                          setDeleteError('');
+                          setReceiptToDelete(receipt);
+                        }}
                       >
                         Delete
                       </button>
@@ -279,6 +295,18 @@ const Receipts = ({ expenses = [] }) => {
           </div>
         )}
       </section>
+      <ConfirmDialog
+        open={Boolean(receiptToDelete)}
+        title="Delete receipt?"
+        message="This receipt will be permanently removed from your account."
+        isBusy={deletingReceipt}
+        error={deleteError}
+        onCancel={() => {
+          setReceiptToDelete(null);
+          setDeleteError('');
+        }}
+        onConfirm={handleDelete}
+      />
     </div>
   );
 };

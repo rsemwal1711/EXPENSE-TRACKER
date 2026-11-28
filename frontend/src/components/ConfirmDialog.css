@@ -1,0 +1,137 @@
+.app-confirm-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1500;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(3, 5, 8, 0.72);
+  backdrop-filter: blur(8px);
+}
+
+.app-confirm-dialog {
+  width: min(100%, 430px);
+  padding: 28px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 22px;
+  background:
+    radial-gradient(circle at 100% 0%, rgba(239, 68, 68, 0.12), transparent 45%),
+    #171a1f;
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.55);
+  animation: confirmDialogIn 0.18s ease both;
+}
+
+.app-confirm-icon {
+  display: grid;
+  width: 42px;
+  height: 42px;
+  place-items: center;
+  margin-bottom: 16px;
+  border: 1px solid rgba(239, 68, 68, 0.25);
+  border-radius: 14px;
+  background: rgba(239, 68, 68, 0.12);
+  color: #ff7583;
+  font-size: 22px;
+  font-weight: 700;
+}
+
+.app-confirm-dialog h2 {
+  margin: 0 0 9px;
+  color: #f0f2f5;
+  font-size: 19px;
+}
+
+.app-confirm-dialog > p {
+  margin: 0;
+  color: #a7adb7;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.app-confirm-error {
+  margin-top: 12px !important;
+  color: #ff7583 !important;
+}
+
+.app-confirm-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 24px;
+}
+
+.app-confirm-actions button {
+  min-height: 40px;
+  padding: 9px 16px;
+  border-radius: 11px;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.app-confirm-cancel {
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.04);
+  color: #d3d7de;
+}
+
+.app-confirm-danger {
+  border: 1px solid rgba(239, 68, 68, 0.45);
+  background: #d94350;
+  color: #ffffff;
+}
+
+.app-confirm-danger:hover:not(:disabled) {
+  background: #ed5360;
+}
+
+.app-confirm-actions button:focus-visible {
+  outline: 2px solid #91a9e8;
+  outline-offset: 3px;
+}
+
+.app-confirm-actions button:disabled {
+  cursor: wait;
+  opacity: 0.7;
+}
+
+body.light .app-confirm-dialog {
+  border-color: #e5e7eb;
+  background:
+    radial-gradient(circle at 100% 0%, rgba(239, 68, 68, 0.08), transparent 45%),
+    #ffffff;
+}
+
+body.light .app-confirm-dialog h2 {
+  color: #252a31;
+}
+
+body.light .app-confirm-dialog > p {
+  color: #666d77;
+}
+
+body.light .app-confirm-cancel {
+  border-color: #e0e3e7;
+  background: #f7f8f9;
+  color: #434a54;
+}
+
+@keyframes confirmDialogIn {
+  from { opacity: 0; transform: translateY(8px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@media (max-width: 480px) {
+  .app-confirm-dialog {
+    padding: 22px;
+    border-radius: 18px;
+  }
+
+  .app-confirm-actions {
+    flex-direction: column-reverse;
+  }
+
+  .app-confirm-actions button {
+    width: 100%;
+  }
+}

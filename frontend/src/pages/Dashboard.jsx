@@ -40,20 +40,21 @@ const TESTIMONIALS = [
 
 const PLANS = [
   {
-    name: "Free", price: "0 XP", period: "to unlock",
+    name: "Free", price: "₹0", period: "forever",
     features: ["Limited Transactions", "Access to Overview", "Goals", "Charts"],
     cta: "Get Started", highlight: false,
   },
   {
-    name: "Pro", price: "1,500 XP", period: "per month",
+    name: "Pro", price: "Coming soon", period: "pricing to be announced",
     features: ["Unlimited transactions", "Unlimited categories", "Advanced analytics", "Unlimited goals", "Budget alerts"],
-    cta: "Unlock with XP", highlight: true,
+    cta: "Coming soon", highlight: true,
+    disabled: true,
   },
 ];
 
 const STATS = [
   { value: "6", label: "Powerful features" },
-  { value: "3", label: "Flexible plans" },
+  { value: "2", label: "Plan options" },
   { value: "100%", label: "Free to start" },
   { value: "0", label: "Hidden charges" }
 ];
@@ -110,7 +111,6 @@ useEffect(() => {
         <div className="lp-logo">
           <span className="lp-logo-mark">⬡</span>
           <span className="lp-logo-text">TrackMyCash</span>
-          <br /><br /><br /><br />
         </div>
         <div className="lp-nav-links">
           <a href="#features" className="lp-nav-link">Features</a>
@@ -259,7 +259,7 @@ useEffect(() => {
             Simple, honest pricing.<br />
             <span className="lp-title-outline">No surprises.</span>
           </h2>
-          <p className="lp-section-sub">Start free. Upgrade when you're ready. Cancel anytime.</p>
+          <p className="lp-section-sub">Start for free. More plan options are coming soon.</p>
         </div>
         <div className="lp-pricing-grid">
           {PLANS.map((plan, i) => (
@@ -279,6 +279,7 @@ useEffect(() => {
               <button
                 className={`lp-btn ${plan.highlight ? "lp-btn-primary" : "lp-btn-ghost"} lp-plan-cta`}
                 onClick={() => navigate("/signup")}
+                disabled={plan.disabled}
               >
                 {plan.cta}
               </button>
@@ -304,7 +305,7 @@ useEffect(() => {
             </button>
             <button className="lp-btn lp-btn-ghost lp-btn--lg" onClick={() => window.location.href = "/login"}>Sign In</button>
           </div>
-          <p className="lp-footnote">No credit card · Free forever plan · Cancel Pro anytime</p>
+          <p className="lp-footnote">No credit card · Free forever · More plan options coming soon</p>
         </div>
       </Section>
 

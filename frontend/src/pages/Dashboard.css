@@ -1262,8 +1262,25 @@
     display: none;
   }
 
+  .lp-nav {
+    justify-content: space-between;
+    flex-wrap: wrap;
+  }
+
+  .lp-logo {
+    position: relative;
+    left: auto;
+    transform: none;
+  }
+
   .lp-nav-links {
-    display: none;
+    display: flex;
+    order: 3;
+    width: 100%;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 16px;
+    margin: 10px 0 0;
   }
 
   .lp-how-inner {
@@ -1339,11 +1356,18 @@
   }
 
   .lp-nav-links {
-    display: none;
-    gap: 16px;
-    margin-left: 0;
+    display: flex;
+    gap: 12px;
+    margin: 10px 0 0;
     width: 100%;
-    padding: 12px 0;
+    padding: 8px 0 0;
+    justify-content: center;
+    flex-wrap: wrap;
+    order: 3;
+  }
+
+  .lp-nav-link {
+    font-size: 12px;
   }
 
   .lp-nav-actions {

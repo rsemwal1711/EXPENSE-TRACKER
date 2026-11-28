@@ -1,0 +1,22 @@
+.transaction-item-icon {
+  display: block;
+  width: 24px;
+  height: 24px;
+  flex: 0 0 auto;
+}
+
+.activity-icon .transaction-item-icon {
+  width: 25px;
+  height: 25px;
+  color: var(--activity-color, #8eaaff);
+}
+
+.transaction-category .transaction-item-icon {
+  width: 18px;
+  height: 18px;
+  color: #aeb8cc;
+}
+
+body.light .transaction-category .transaction-item-icon {
+  color: #61708d;
+}

@@ -2392,3 +2392,149 @@ body.light .goal-live-summary-item {
   top: 0;
   z-index: 50;
 }
+
+.sidebar-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 12px;
+  margin-bottom: 38px;
+}
+
+.sidebar-logo {
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+}
+
+.sidebar-collapse-btn {
+  width: 32px;
+  height: 32px;
+  flex: 0 0 32px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: #8d929a;
+  cursor: pointer;
+  transition: color 0.18s ease, background 0.18s ease, border-color 0.18s ease;
+}
+
+.sidebar-collapse-btn:hover {
+  border-color: rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.06);
+  color: #f0f2f5;
+}
+
+.sidebar-collapse-btn svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: transform 0.2s ease;
+}
+
+.sidebar-theme-icon {
+  display: none;
+}
+
+.sidebar-collapse-btn:focus-visible {
+  outline: 2px solid #91a9e8;
+  outline-offset: 2px;
+}
+
+body.light .sidebar-collapse-btn {
+  color: #747a83;
+}
+
+body.light .sidebar-collapse-btn:hover {
+  border-color: #e4e6e9;
+  background: #f1f3f5;
+  color: #30343b;
+}
+
+@media (min-width: 769px) {
+  .sidebar,
+  .dashboard {
+    transition: width 0.24s ease, margin-left 0.24s ease, background 0.3s ease;
+  }
+
+  .app-shell.sidebar-collapsed .sidebar {
+    width: 76px;
+  }
+
+  .app-shell.sidebar-collapsed .dashboard {
+    margin-left: 76px;
+  }
+
+  .app-shell.sidebar-collapsed .sidebar-top {
+    padding: 0 10px;
+  }
+
+  .app-shell.sidebar-collapsed .sidebar-logo {
+    gap: 0;
+  }
+
+  .app-shell.sidebar-collapsed .sidebar-logo-text,
+  .app-shell.sidebar-collapsed .sidebar-nav-label,
+  .app-shell.sidebar-collapsed .sidebar-user-info,
+  .app-shell.sidebar-collapsed .sidebar-theme-label {
+    display: none;
+  }
+
+  .app-shell.sidebar-collapsed .sidebar-collapse-btn svg {
+    transform: rotate(180deg);
+  }
+
+  .app-shell.sidebar-collapsed .sidebar-nav {
+    padding: 0 8px;
+  }
+
+  .app-shell.sidebar-collapsed .sidebar-nav-item {
+    justify-content: center;
+    gap: 0;
+    padding: 10px 0;
+  }
+
+  .app-shell.sidebar-collapsed .sidebar-bottom {
+    padding: 0 8px;
+  }
+
+  .app-shell.sidebar-collapsed .sidebar-user {
+    justify-content: center;
+    gap: 4px;
+    padding: 8px 2px;
+  }
+
+  .app-shell.sidebar-collapsed .sidebar-logout-btn {
+    padding: 2px;
+  }
+
+  .app-shell.sidebar-collapsed .sidebar-theme-btn {
+    justify-content: center;
+    padding: 10px 0;
+  }
+
+  .app-shell.sidebar-collapsed .sidebar-theme-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+  }
+}
+
+@media (max-width: 768px) {
+  .sidebar-collapse-btn {
+    display: none;
+  }
+
+  .sidebar-top {
+    margin-bottom: 0;
+  }
+}

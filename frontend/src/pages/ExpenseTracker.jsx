@@ -24,6 +24,7 @@ const ExpenseTracker = () => {
   const [expenses, setExpenses] = useState([]);
   const [activeTab, setActiveTab] = useState('overview');
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [theme, setTheme] = useState(localStorage.getItem('theme') || 'dark');
   const [goalPreview, setGoalPreview] = useState([]);
   const [goalSocket, setGoalSocket] = useState(null);
@@ -505,13 +506,28 @@ const ExpenseTracker = () => {
   };
 
   return (
-    <div className={`app-shell ${sidebarOpen ? 'sidebar-open' : ''} ${activeTab === 'transactions' ? 'transactions-active' : ''} ${activeTab === 'receipts' ? 'receipts-active' : ''}`}>
+    <div className={`app-shell ${sidebarOpen ? 'sidebar-open' : ''} ${sidebarCollapsed ? 'sidebar-collapsed' : ''} ${activeTab === 'transactions' ? 'transactions-active' : ''} ${activeTab === 'receipts' ? 'receipts-active' : ''}`}>
 
       {/* ── Sidebar ── */}
       <aside className="sidebar">
-        <div className="sidebar-logo">
-          <span className="sidebar-logo-icon">⬡</span>
-          <span className="sidebar-logo-text">TrackMyCash</span>
+        <div className="sidebar-top">
+          <div className="sidebar-logo">
+            <span className="sidebar-logo-icon">⬡</span>
+            <span className="sidebar-logo-text">TrackMyCash</span>
+          </div>
+          <button
+            type="button"
+            className="sidebar-collapse-btn"
+            onClick={() => setSidebarCollapsed(collapsed => !collapsed)}
+            aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            title={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            aria-expanded={!sidebarCollapsed}
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <rect x="3" y="4" width="18" height="16" rx="2" />
+              <path d="M9 4v16m8-11-3 3 3 3" />
+            </svg>
+          </button>
         </div>
 
         <nav className="sidebar-nav">
@@ -519,6 +535,8 @@ const ExpenseTracker = () => {
             <button
               key={item.id}
               className={`sidebar-nav-item ${activeTab === item.id ? 'sidebar-nav-item--active' : ''}`}
+              aria-label={item.label}
+              title={sidebarCollapsed ? item.label : undefined}
               onClick={() => {
                 setActiveTab(item.id);
                 closeSidebar();
@@ -532,7 +550,7 @@ const ExpenseTracker = () => {
 
         <div className="sidebar-bottom">
           <div className="sidebar-user">
-            <div className="sidebar-user-avatar">
+            <div className="sidebar-user-avatar" title={user.name || 'Account'}>
               {profilePictureUrl
                 ? <img src={profilePictureUrl} alt="" />
                 : user.name?.charAt(0).toUpperCase()}
@@ -541,14 +559,20 @@ const ExpenseTracker = () => {
               <p className="sidebar-user-name">{user.name}</p>
               <p className="sidebar-user-email">{user.email || 'Logged in'}</p>
             </div>
-            <button className="sidebar-logout-btn" onClick={handleLogout} title="Logout">
+            <button className="sidebar-logout-btn" onClick={handleLogout} title="Logout" aria-label="Logout">
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none">
                 <path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4M16 17l5-5-5-5M21 12H9" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
               </svg>
             </button>
           </div>
-          <button className="sidebar-theme-btn" onClick={toggleTheme}>
-            {theme === 'dark' ? 'Light Mode' : 'Dark Mode'}
+          <button
+            className="sidebar-theme-btn"
+            onClick={toggleTheme}
+            title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+            aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+          >
+            <span className="sidebar-theme-icon" aria-hidden="true">{theme === 'dark' ? '☼' : '☾'}</span>
+            <span className="sidebar-theme-label">{theme === 'dark' ? 'Light Mode' : 'Dark Mode'}</span>
           </button>
         </div>
       </aside>

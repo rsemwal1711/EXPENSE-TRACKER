@@ -81,6 +81,9 @@ export default function Login() {
               Don't have an account?
               <Link to="/signup" className="signup-link">Sign up</Link>
             </p>
+            <p className="lc-home-row">
+              <Link to="/" className="lc-home-link">← Back to dashboard</Link>
+            </p>
           </form>
         </div>
       </div>
@@ -107,7 +110,7 @@ const css = `
   }
   .lc-orb-1 {
     width: 480px; height: 480px;
-    background: radial-gradient(circle, rgba(232,197,71,0.10) 0%, transparent 70%);
+    background: radial-gradient(circle, rgba(78,143,255,0.12) 0%, transparent 70%);
     top: -160px; left: -140px;
     animation: driftA 16s ease-in-out infinite alternate;
   }
@@ -149,7 +152,7 @@ const css = `
     border-radius: 20px;
     padding: 44px 40px 36px;
     backdrop-filter: blur(20px);
-    box-shadow: 0 30px 80px rgba(0,0,0,0.5), 0 0 0 1px rgba(232,197,71,0.06) inset;
+    box-shadow: 0 30px 80px rgba(0,0,0,0.5), 0 0 0 1px rgba(78,143,255,0.08) inset;
   }
 
   .lc-logo {
@@ -160,7 +163,7 @@ const css = `
     margin-bottom: 28px;
     animation: fadeUp 0.5s ease 0.15s both;
   }
-  .lc-logo-mark { font-size: 18px; color: #E8C547; }
+  .lc-logo-mark { font-size: 18px; color: #78AAFF; }
   .lc-logo-text {
     font-family: 'DM Mono', monospace;
     font-size: 13px;
@@ -202,13 +205,13 @@ const css = `
     font-size: 14.5px;
     outline: none;
     transition: border-color 0.2s, background 0.2s, box-shadow 0.2s;
-    caret-color: #E8C547;
+    caret-color: #78AAFF;
     box-sizing: border-box;
   }
   .input-group input:focus {
-    border-color: rgba(232,197,71,0.5);
-    background: rgba(232,197,71,0.04);
-    box-shadow: 0 0 0 3px rgba(232,197,71,0.08);
+    border-color: rgba(120,170,255,0.55);
+    background: rgba(120,170,255,0.05);
+    box-shadow: 0 0 0 3px rgba(120,170,255,0.1);
   }
   .input-group label {
     position: absolute;
@@ -227,7 +230,7 @@ const css = `
     font-size: 10px;
     letter-spacing: 0.08em;
     text-transform: uppercase;
-    color: #E8C547;
+    color: #78AAFF;
     font-family: 'DM Mono', monospace;
   }
 
@@ -244,12 +247,12 @@ const css = `
     transition: color 0.18s;
     animation: fadeUp 0.5s ease 0.55s both;
   }
-  .lc-forgot:hover { color: #E8C547; }
+  .lc-forgot:hover { color: #78AAFF; }
 
   .login-form button[type="submit"] {
     width: 100%;
     padding: 14px;
-    background: #E8C547;
+    background: #397FE8;
     color: #080A0F;
     font-family: 'DM Sans', sans-serif;
     font-size: 14px;
@@ -258,14 +261,14 @@ const css = `
     border-radius: 10px;
     cursor: pointer;
     letter-spacing: 0.04em;
-    box-shadow: 0 0 28px rgba(232,197,71,0.25);
+    box-shadow: 0 0 28px rgba(57,127,232,0.3);
     transition: all 0.22s ease;
     margin-bottom: 24px;
     animation: fadeUp 0.5s ease 0.6s both;
   }
   .login-form button[type="submit"]:hover {
-    background: #f5d253;
-    box-shadow: 0 0 44px rgba(232,197,71,0.4);
+    background: #4F91F5;
+    box-shadow: 0 0 44px rgba(57,127,232,0.42);
     transform: translateY(-2px);
   }
   .login-form button[type="submit"]:disabled {
@@ -281,13 +284,26 @@ const css = `
     animation: fadeUp 0.5s ease 0.72s both;
   }
   .signup-link {
-    color: #E8C547;
+    color: #78AAFF;
     font-weight: 600;
     text-decoration: none;
     margin-left: 4px;
     transition: color 0.18s;
   }
-  .signup-link:hover { color: #f5d253; text-decoration: underline; }
+  .signup-link:hover { color: #9BC0FF; text-decoration: underline; }
+
+  .lc-home-row {
+    margin-top: 16px;
+    text-align: center;
+  }
+  .lc-home-link {
+    color: #92939d;
+    font-size: 12px;
+    text-decoration: none;
+    transition: color 0.18s;
+  }
+  .lc-home-link:hover,
+  .lc-home-link:focus-visible { color: #78AAFF; }
 
   @keyframes fadeUp {
     from { opacity: 0; transform: translateY(14px); }

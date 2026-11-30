@@ -77,14 +77,13 @@ const ExpenseAnalytics = () => {
   });
   const maxMonthly = Math.max(...monthlyData.map(m => m.total), 1);
 
-  const topExpenses = [...expenses]
+  const topExpenses = [...onlyExpenses]
     .sort((a, b) => Number(b.amount) - Number(a.amount))
     .slice(0, 5);
 
-  const totalSpent = expenses.reduce((s, e) => s + (Number(e.amount) || 0), 0);
-  const totalExpenseOnly = onlyExpenses.reduce((s, e) => s + (Number(e.amount) || 0), 0);
-  const avgPerExpense = expenses.length ? totalSpent / expenses.length : 0;
-  const highestSingle = expenses.reduce((max, e) => Math.max(max, Number(e.amount) || 0), 0);
+  const totalSpent = onlyExpenses.reduce((s, e) => s + (Number(e.amount) || 0), 0);
+  const avgPerExpense = onlyExpenses.length ? totalSpent / onlyExpenses.length : 0;
+  const highestSingle = onlyExpenses.reduce((max, e) => Math.max(max, Number(e.amount) || 0), 0);
 
   const years = [...new Set(expenses.map(e => e.date?.split('-')[0]).filter(Boolean))].sort().reverse();
   if (!years.includes(new Date().getFullYear().toString())) years.unshift(new Date().getFullYear().toString());
@@ -205,7 +204,7 @@ const ExpenseAnalytics = () => {
                   <div
                     className="ea-cat-fill"
                     style={{
-                      width: `${totalExpenseOnly > 0 ? (cat.total / totalExpenseOnly) * 100 : 0}%`,
+                      width: `${totalSpent > 0 ? (cat.total / totalSpent) * 100 : 0}%`,
                       background: PIE_COLORS[i % PIE_COLORS.length],
                       animationDelay: `${i * 60}ms`,
                     }}

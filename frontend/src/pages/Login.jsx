@@ -1,11 +1,21 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 
 // const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:4000';
 const API_BASE = 'https://expense-tracker-backend-1ttg.onrender.com';
 export default function Login() {
   const [loading, setLoading] = useState(false);
+  const [oauthError, setOauthError] = useState('');
   const navigate = useNavigate();
+
+  useEffect(() => {
+    const error = new URLSearchParams(window.location.search).get('error');
+    if (error) {
+      setOauthError(error === 'google_oauth_not_configured'
+        ? 'Google login is not configured yet.'
+        : 'Google login failed. Please try again.');
+    }
+  }, []);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -60,6 +70,7 @@ export default function Login() {
 
             <h2>Welcome Back</h2>
             <p className="lc-subtitle">Sign in to your account</p>
+            {oauthError && <p className="lc-oauth-error" role="alert">{oauthError}</p>}
 
             <div className="input-group">
               <input type="email" name="email" id="email" placeholder=" " required />
@@ -76,6 +87,14 @@ export default function Login() {
             <button type="submit" disabled={loading}>
               {loading ? 'Signing in…' : 'Sign In'}
             </button>
+
+            <div className="lc-divider"><span>or</span></div>
+            <a className="lc-google-button" href={`${API_BASE}/users/auth/google`}>
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path fill="#EA4335" d="M12 10.2v4.5h6.3c-.3 1.5-1.7 4.4-6.3 4.4a7.1 7.1 0 1 1 0-14.2c3.2 0 5.3 1.3 6.5 2.5l3-2.9A11 11 0 1 0 12 23c6.3 0 10.5-4.4 10.5-10.6 0-.7-.1-1.2-.2-1.9H12z"/>
+              </svg>
+              Continue with Google
+            </a>
 
             <p className="signup-text">
               Don't have an account?
@@ -188,6 +207,16 @@ const css = `
     margin-bottom: 32px;
     animation: fadeUp 0.5s ease 0.32s both;
   }
+  .lc-oauth-error {
+    margin: -18px 0 20px;
+    padding: 10px 12px;
+    border: 1px solid rgba(239,68,68,0.24);
+    border-radius: 8px;
+    background: rgba(239,68,68,0.08);
+    color: #FCA5A5;
+    text-align: center;
+    font-size: 12px;
+  }
 
   .input-group {
     position: relative;
@@ -275,6 +304,49 @@ const css = `
     opacity: 0.7;
     cursor: not-allowed;
     transform: none;
+  }
+
+  .lc-divider {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: -8px 0 16px;
+    color: #5A5C6E;
+    font-size: 12px;
+  }
+  .lc-divider::before,
+  .lc-divider::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: rgba(255,255,255,0.09);
+  }
+  .lc-google-button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    width: 100%;
+    box-sizing: border-box;
+    margin-bottom: 24px;
+    padding: 13px;
+    border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 10px;
+    background: rgba(255,255,255,0.05);
+    color: #EEF0F6;
+    text-decoration: none;
+    font-size: 14px;
+    font-weight: 600;
+    transition: background 0.2s, border-color 0.2s, transform 0.2s;
+  }
+  .lc-google-button:hover {
+    background: rgba(255,255,255,0.08);
+    border-color: rgba(255,255,255,0.22);
+    transform: translateY(-1px);
+  }
+  .lc-google-button svg {
+    width: 18px;
+    height: 18px;
   }
 
   .signup-text {

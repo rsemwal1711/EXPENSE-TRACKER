@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import SplashScreen from './components/SplashScreen';
 import Dashboard from './pages/Dashboard';
@@ -27,6 +27,42 @@ const isTokenActive = (token) => {
 const clearStoredSession = () => {
   localStorage.removeItem('token');
   localStorage.removeItem('user');
+};
+
+const OAuthCallback = () => {
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const token = params.get('token');
+    const encodedUser = params.get('user');
+    const authError = params.get('error');
+
+    if (authError) {
+      setError(authError === 'google_oauth_not_configured'
+        ? 'Google login is not configured yet.'
+        : 'Google login failed. Please try again.');
+      return;
+    }
+
+    try {
+      if (!token || !encodedUser) throw new Error('Missing OAuth response.');
+      const base64 = encodedUser.replace(/-/g, '+').replace(/_/g, '/');
+      const padded = base64.padEnd(Math.ceil(base64.length / 4) * 4, '=');
+      const decoded = atob(padded);
+      const bytes = Uint8Array.from(decoded, character => character.charCodeAt(0));
+      const user = JSON.parse(new TextDecoder().decode(bytes));
+      localStorage.setItem('token', token);
+      localStorage.setItem('user', JSON.stringify(user));
+      window.location.replace('/expense-tracker');
+    } catch {
+      setError('Google login failed. Please try again.');
+    }
+  }, []);
+
+  return error
+    ? <Navigate to={`/login?error=${encodeURIComponent(error)}`} replace />
+    : null;
 };
 
 const ProtectedRoute = ({ children }) => {
@@ -70,6 +106,8 @@ const App = () => {
         <Route path="/login"  element={<Login />} />
         
         <Route path="/signup" element={<Signup />} />
+
+        <Route path="/oauth/callback" element={<OAuthCallback />} />
 
         <Route path="/" element={<HomeRoute />} />
 

@@ -9,6 +9,7 @@ import { fileURLToPath } from "url";
 import mongoose from "mongoose";
 import session from "express-session";
 import cookieParser from "cookie-parser";
+import passport from "passport";
 import receiptRoutes from './routes/receiptRoutes.js';
 import recurringTransactionRoutes from './routes/recurringTransactionRoutes.js';
 import authRoutes from "./routes/authRoutes.js";
@@ -40,6 +41,7 @@ const __dirname = path.dirname(__filename);
 
 // Cookie parser
 app.use(cookieParser());
+app.use(passport.initialize());
 
 // Session
 app.set('trust proxy', 1);

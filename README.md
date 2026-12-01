@@ -14,6 +14,7 @@
 - 📈 **Income vs. Expense tracking** with monthly comparison graphs
 - 🧾 **Receipt upload & management** — attach, view, and organize receipts by month
 - 🎯 **Savings goals** — set and track financial targets
+- 🧮 **Monthly budgets** — set overall and category limits, choose a warning threshold, and track spent versus remaining on the dashboard
 - 🌙 **Dark-themed, responsive UI** for a clean user experience
 
 
@@ -23,7 +24,8 @@
 |--------------|------------------------------|
 | 🎨 Frontend  | React, HTML, CSS, JavaScript |
 | ⚙️ Backend   | Node.js, Express             |
-| 🗄️ Database  | MongoDB                      |
+| 🗄️ Database  | MongoDB (transactions, goals, and budgets); PostgreSQL via Prisma (receipts) |
+| ☁️ File storage | Cloudinary (receipt uploads) |
 | ☁️ Deployment| Render                       |
 
 ---

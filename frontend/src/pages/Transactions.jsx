@@ -3,6 +3,8 @@
   import { useNavigate } from 'react-router-dom';
   import TransactionIcon from '../components/TransactionIcon';
   import RecurringTransactions from '../components/RecurringTransactions';
+  import { requestBudget } from './budgetUtils';
+  import { getBudgetThresholdNotice } from './budgetAlertUtils';
 
   const API_BASE = import.meta.env.VITE_API_URL || (import.meta.env.DEV ? 'http://localhost:4000' : 'https://expense-tracker-backend-1ttg.onrender.com');
   const Transactions = () => {
@@ -22,6 +24,34 @@
 
     const userData = localStorage.getItem('user');
     const user = userData ? JSON.parse(userData) : null;
+
+    const readBudgetSnapshot = async (date) => {
+      const month = date?.slice(0, 7);
+      if (!month) return null;
+      try {
+        return await requestBudget(month);
+      } catch (error) {
+        console.error(`Could not check the ${month} budget:`, error);
+        return null;
+      }
+    };
+
+    const announceBudgetCrossing = current => {
+      const notice = getBudgetThresholdNotice(current);
+      if (notice) {
+        window.dispatchEvent(new CustomEvent('budget-alert', { detail: notice }));
+      }
+    };
+
+    const announceBudgetCheckUnavailable = () => {
+      window.dispatchEvent(new CustomEvent('budget-alert', {
+        detail: {
+          severity: 'warning',
+          title: 'Budget status unavailable',
+          messages: ['Your transaction was saved, but its budget status could not be checked.'],
+        },
+      }));
+    };
 
     const fetchExpenses = useCallback(async () => {
       if (!user?._id) return;
@@ -79,6 +109,14 @@
 
       const addedExpense = data.expense || data;
       setExpenses([addedExpense, ...expenses]);
+      if (addedExpense.type !== 'income') {
+        const currentBudget = await readBudgetSnapshot(addedExpense.date);
+        if (currentBudget) {
+          announceBudgetCrossing(currentBudget);
+        } else {
+          announceBudgetCheckUnavailable();
+        }
+      }
       setNewExpense({ title: '', amount: '', date: '', type: 'expense', expenseType: 'other' });
       setShowAddForm(false);
 
@@ -107,6 +145,14 @@
 
         const updatedExpense = data.expense || data;
         setExpenses(expenses.map(exp => exp._id === editingId ? updatedExpense : exp));
+        if (updatedExpense.type !== 'income') {
+          const currentBudget = await readBudgetSnapshot(updatedExpense.date);
+          if (currentBudget) {
+            announceBudgetCrossing(currentBudget);
+          } else {
+            announceBudgetCheckUnavailable();
+          }
+        }
         setEditingId(null);
         setEditExpense({ title: '', amount: '', date: '', type: 'expense', expenseType: 'other' });
 
@@ -117,7 +163,13 @@
 
     const startEdit = (expense) => {
       setEditingId(expense._id);
-      setEditExpense({ title: expense.title, amount: expense.amount, date: expense.date });
+      setEditExpense({
+        title: expense.title,
+        amount: expense.amount,
+        date: expense.date,
+        type: expense.type || 'expense',
+        expenseType: expense.expenseType || 'other',
+      });
     };
 
     const cancelEdit = () => {
@@ -189,8 +241,6 @@
             <button className="filter-clear-btn" onClick={() => { setSearch(''); setFilterMonth(''); setVisibleCount(5); }}>Clear Filters</button>
           )}
         </section>
-
-        <RecurringTransactions />
 
         {/* Add Transaction Form */}
         {showAddForm && (
@@ -270,6 +320,8 @@
             </form>
           </section>
         )}
+
+        <RecurringTransactions />
 
         {/* Summary */}
         <section className="transactions-summary">

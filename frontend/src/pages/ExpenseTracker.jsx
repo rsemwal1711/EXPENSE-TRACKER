@@ -9,6 +9,10 @@ import Analytics from './Analytics';
 import ExpenseAnalytics from './ExpenseAnalytics';
 import Settings from './Settings';
 import Receipts from './Receipts';
+import Budgets from './Budgets';
+import BudgetOverview from '../components/BudgetOverview';
+import BudgetToast from '../components/BudgetToast';
+import { getLocalMonth } from './budgetUtils';
 
 const API_BASE = import.meta.env.VITE_API_URL || (import.meta.env.DEV ? 'http://localhost:4000' : 'https://expense-tracker-backend-1ttg.onrender.com');
 const parseJsonSafely = async (response) => {
@@ -29,6 +33,7 @@ const ExpenseTracker = () => {
   const [goalPreview, setGoalPreview] = useState([]);
   const [goalSocket, setGoalSocket] = useState(null);
   const [goalPreviewError, setGoalPreviewError] = useState('');
+  const [budgetToast, setBudgetToast] = useState(null);
   const [user, setUser] = useState(() => {
     const userData = localStorage.getItem('user');
     return userData ? JSON.parse(userData) : null;
@@ -37,6 +42,21 @@ const ExpenseTracker = () => {
   const [profilePictureRefreshKey, setProfilePictureRefreshKey] = useState(0);
   const profilePictureObjectUrlRef = useRef(null);
   const navigate = useNavigate();
+
+  useEffect(() => {
+    const handleBudgetAlert = event => {
+      setBudgetToast({ ...event.detail, id: Date.now() });
+    };
+    window.addEventListener('budget-alert', handleBudgetAlert);
+    return () => window.removeEventListener('budget-alert', handleBudgetAlert);
+  }, []);
+
+  const dismissBudgetToast = useCallback(() => setBudgetToast(null), []);
+  const openBudgetPage = useCallback(() => {
+    setBudgetToast(null);
+    setActiveTab('budgets');
+    setSidebarOpen(false);
+  }, []);
 
   const fetchExpenses = useCallback(async () => {
   const userId = user?._id || user?.id;
@@ -226,7 +246,7 @@ const ExpenseTracker = () => {
   const totalIncome = expenses.filter(e => e.type === 'income').reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
   const totalExpense = expenses.filter(e => e.type !== 'income').reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
   const total = totalIncome - totalExpense;
-  const currentMonth = new Date().toISOString().slice(0, 7);
+  const currentMonth = getLocalMonth();
   const monthIncome = expenses.filter(e => e.type === 'income' && e.date?.startsWith(currentMonth)).reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
   const monthExpense = expenses.filter(e => e.type !== 'income' && e.date?.startsWith(currentMonth)).reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
   const monthTotal = monthIncome - monthExpense;
@@ -234,8 +254,9 @@ const ExpenseTracker = () => {
 
   // Calculate additional stats
   const lastMonth = new Date();
+  lastMonth.setDate(1);
   lastMonth.setMonth(lastMonth.getMonth() - 1);
-  const lastMonthKey = lastMonth.toISOString().slice(0, 7);
+  const lastMonthKey = getLocalMonth(lastMonth);
   const lastMonthIncome = expenses.filter(e => e.type === 'income' && e.date?.startsWith(lastMonthKey)).reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
   const lastMonthExpense = expenses.filter(e => e.type !== 'income' && e.date?.startsWith(lastMonthKey)).reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
   const lastMonthTotal = lastMonthIncome - lastMonthExpense;
@@ -273,6 +294,7 @@ const ExpenseTracker = () => {
     { id: 'overview', icon: '◈', label: 'Overview' },
     { id: 'transactions', icon: '⇄', label: 'Transactions' },
     { id: 'goals', icon: '◎', label: 'Goals' },
+    { id: 'budgets', icon: '◫', label: 'Budgets' },
     // { id: 'analytics', icon: '⌇', label: 'Analytics' },
     { id: 'expenseAnalytics', icon: '⌇', label: 'Expense Analytics' },
     { id: 'charts', icon: '⌇', label: 'Charts' },
@@ -284,6 +306,7 @@ const ExpenseTracker = () => {
     overview: 'Overview',
     transactions: 'Transactions',
     goals: 'Goals',
+    budgets: 'Budgets',
     expenseAnalytics: 'Expense Analytics',
     expense: 'Charts',
     settings: 'Settings',
@@ -296,6 +319,8 @@ const ExpenseTracker = () => {
         return <Transactions />;
       case 'goals':
         return <Goals socket={goalSocket} />;
+      case 'budgets':
+        return <Budgets />;
       // case 'analytics':
       //   return <Analytics />;
       case 'expenseAnalytics':
@@ -335,6 +360,8 @@ const ExpenseTracker = () => {
                 </div>
               </section>
             )}
+
+            <BudgetOverview onManage={() => setActiveTab('budgets')} />
 
             {/* Quick Actions */}
             <section className="quick-actions">
@@ -610,6 +637,11 @@ const ExpenseTracker = () => {
         {sidebarOpen && <div className="sidebar-overlay" onClick={closeSidebar}></div>}
 
         {renderContent()}
+        <BudgetToast
+          notice={budgetToast}
+          onDismiss={dismissBudgetToast}
+          onOpenBudgets={openBudgetPage}
+        />
 
       </div>
     </div>

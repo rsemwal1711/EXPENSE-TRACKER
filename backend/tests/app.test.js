@@ -29,6 +29,12 @@ describe('Backend app', () => {
     expect(response.body).toEqual({ message: 'Access token required' })
   })
 
+  it('requires authentication for budget routes', async () => {
+    const response = await request(app).get('/budgets/2026-11')
+    expect(response.status).toBe(401)
+    expect(response.body).toEqual({ message: 'Access token required' })
+  })
+
   it('requires authentication for profile picture routes', async () => {
     const response = await request(app).get('/users/profile-picture')
     expect(response.status).toBe(401)
@@ -55,6 +61,11 @@ const mockGoal = vi.hoisted(() => ({
   findOne: vi.fn(),
   findOneAndUpdate: vi.fn(),
   findOneAndDelete: vi.fn(),
+}))
+
+const mockBudget = vi.hoisted(() => ({
+  findOne: vi.fn(),
+  findOneAndUpdate: vi.fn(),
 }))
 
 const mockRecurringTransaction = vi.hoisted(() => ({
@@ -85,6 +96,10 @@ vi.mock('../models/User.js', () => ({
 
 vi.mock('../models/Goal.js', () => ({
   default: mockGoal,
+}))
+
+vi.mock('../models/Budget.js', () => ({
+  default: mockBudget,
 }))
 
 vi.mock('../models/RecurringTransaction.js', () => ({

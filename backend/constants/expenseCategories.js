@@ -15,3 +15,5 @@ export const EXPENSE_CATEGORIES = [
   'investments',
   'other',
 ];
+
+export const BUDGET_CATEGORIES = EXPENSE_CATEGORIES.filter(category => category !== 'salary');

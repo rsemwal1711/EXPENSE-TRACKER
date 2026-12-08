@@ -16,6 +16,7 @@ import authRoutes from "./routes/authRoutes.js";
 import expenseRoutes from "./routes/expenseRoutes.js";
 import goalRoutes from "./routes/goalRoutes.js";
 import budgetRoutes from './routes/budgetRoutes.js';
+import chatbotRoutes from './routes/chatbotRoutes.js';
 import { createRealtimeServer } from "./socketServer.js";
 import Expense from './models/Expense.js';
 import { startRecurringTransactionScheduler } from './services/recurringTransactionService.js';
@@ -76,6 +77,7 @@ app.use('/users', authRoutes);
 app.use(expenseRoutes);
 app.use('/goals', goalRoutes);
 app.use('/budgets', budgetRoutes);
+app.use(chatbotRoutes);
 app.use('/recurring-transactions', recurringTransactionRoutes);
 app.use(receiptRoutes);
 

@@ -8,6 +8,7 @@ import Signup from './pages/Signup';
 import TransactionDetails from './pages/TransactionDetails';
 import NotFound from './pages/NotFound';
 import Receipts from './pages/Receipts';
+import Chatbot from './components/Chatbot';
 
 const isTokenActive = (token) => {
   try {
@@ -126,6 +127,7 @@ const App = () => {
         } />
 
       </Routes>
+      <Chatbot />
     </BrowserRouter>
   );
 };

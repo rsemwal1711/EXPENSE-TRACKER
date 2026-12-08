@@ -202,12 +202,12 @@
 }
 
 .landing-button--primary {
-  background: #1768db;
-  box-shadow: 0 8px 26px rgba(23, 104, 219, 0.24);
+  background: linear-gradient(135deg, #ff8a36, #f05a28);
+  box-shadow: 0 8px 26px rgba(238, 101, 45, 0.28);
 }
 
 .landing-button--primary:hover {
-  background: #2879ed;
+  background: linear-gradient(135deg, #ff9a55, #f56c3b);
 }
 
 .landing-button--secondary {
